@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>早押しクイズ Local - ホスト</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="/assets/img/lets-mark.png">
     <link rel="stylesheet" href="local.css">
     <script src="/socket.io/socket.io.js"></script>
 </head>
@@ -13,19 +13,19 @@
 <body>
     <section id="setupScreen" class="setup-screen">
         <div class="card setup-card text-center">
-            <h1>👑 ホスト設定</h1>
+            <h1>ホスト設定</h1>
 
             <div id="choiceSection">
                 <p class="text-secondary mb-lg">同じWi-FiのiPadだけで遊ぶ、低遅延モードです。</p>
                 <div class="control-buttons" style="flex-direction: column; gap: 16px;">
                     <button class="btn btn-primary btn-large" id="createRoomBtn" style="width: 100%;">
-                        📝 ルームを作成
+                        ルームを作成
                     </button>
                     <button class="btn btn-secondary btn-large" id="showResumeBtn" style="width: 100%;">
-                        🔄 ルームを再開する
+                        ルームを再開する
                     </button>
                     <button class="btn btn-secondary" onclick="location.href='./'" style="width: 100%;">
-                        🏠 TOPへ戻る
+                        TOPへ戻る
                     </button>
                 </div>
                 <p class="text-muted mt-lg">このMacのファイアウォール確認が出た場合は許可してください。</p>
@@ -58,7 +58,7 @@
                     </div>
                     <input type="text" class="input" id="shareUrl" readonly style="text-align: center;">
                     <button class="btn btn-small btn-secondary mt-sm" id="copyUrlBtn">
-                        📋 コピー
+                        コピー
                     </button>
                 </div>
 
@@ -69,16 +69,17 @@
 
                 <div class="mt-lg">
                     <button class="btn btn-primary btn-large" id="autoJoinBtn">
-                        🚀 ホストとして開始
+                        ホストとして開始
                     </button>
                     <button class="btn btn-secondary mt-md" id="settingsTogglePre" style="width: 100%;">
-                        ⚙️ ルール設定
+                        ルール設定
                     </button>
                     <button class="btn btn-small btn-secondary mt-md" id="backToChoiceFromCreated" style="width: 100%;">
                         戻る
                     </button>
                 </div>
             </div>
+            <img class="brand-logo" src="/assets/img/lets-horizontal.png" alt="塾Let's 積み重ねる学習塾">
         </div>
     </section>
 
@@ -91,7 +92,7 @@
                 </div>
                 <div class="info-item">
                     <span class="info-label">ホストPIN</span>
-                    <span class="info-value" id="headerPin" style="color: var(--accent-purple);">----</span>
+                    <span class="info-value" id="headerPin">----</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">参加者</span>
@@ -104,7 +105,7 @@
                 <div id="roomStateBadge" class="badge badge-waiting">WAITING</div>
             </div>
             <div class="control-buttons" style="margin-top: 0;">
-                <button id="showShareBtn" class="btn btn-small btn-secondary">📱 参加QR</button>
+                <button id="showShareBtn" class="btn btn-small btn-secondary">参加QR</button>
                 <button id="backToSetupBtn" class="btn btn-small btn-secondary">戻る</button>
             </div>
         </header>
@@ -112,11 +113,11 @@
         <div class="main-grid">
             <div class="card control-center">
                 <div class="text-center mb-lg">
-                    <h2 style="font-size: 4rem; color: var(--accent-cyan); margin: 0;">第<span id="roundNumberDisplay">1</span>問</h2>
+                    <h2 class="round-title">第<span id="roundNumberDisplay">1</span>問</h2>
                 </div>
 
                 <div id="finalRankingSection" class="hidden">
-                    <h3 class="text-center text-accent mb-md">🏆 最終結果 🏆</h3>
+                    <h3 class="text-center text-accent mb-md"><span class="hl">最終結果</span></h3>
                     <div class="final-ranking-grid">
                         <div>
                             <h4 class="text-center mb-sm">チーム</h4>
@@ -131,7 +132,7 @@
 
                 <div id="controlSection">
                     <div class="local-stage">
-                        <div id="judgementDisplay" class="hidden local-judgement">
+                        <div id="judgementDisplay" class="hidden judgement-mark">
                             <span id="judgementIcon">○</span>
                         </div>
 
@@ -139,6 +140,7 @@
                             <p class="text-muted">先着</p>
                             <div class="winner-name" id="winnerName">---</div>
                             <div class="winner-time"><span id="reactionTime">0</span> ms</div>
+                            <p id="tieInfo" class="text-secondary hidden"></p>
                         </div>
                         <p id="supportVoteCount" class="text-secondary hidden" style="margin-top: 12px;"></p>
 
@@ -150,20 +152,27 @@
                             <button class="btn btn-success judge-btn" id="correctBtn">○</button>
                             <button class="btn btn-danger judge-btn" id="wrongBtn">×</button>
                         </div>
+                        <div id="seasonJudgeButtons" class="season-judge-buttons hidden">
+                            <button class="btn btn-success" data-correct-season="spring">春</button>
+                            <button class="btn btn-primary" data-correct-season="summer">夏</button>
+                            <button class="btn btn-warning" data-correct-season="autumn">秋</button>
+                            <button class="btn btn-secondary" data-correct-season="winter">冬</button>
+                            <button class="btn btn-primary" data-correct-season="newyear">新年</button>
+                        </div>
 
                         <div class="control-buttons">
-                            <button class="btn btn-primary btn-large" id="openBtn">🔓 回答再開</button>
-                            <button class="btn btn-secondary btn-large" id="nextBtn">➡️ 次の問題へ</button>
+                            <button class="btn btn-primary btn-large" id="openBtn">回答再開</button>
+                            <button class="btn btn-secondary btn-large" id="nextBtn">次の問題へ</button>
                         </div>
                     </div>
 
                     <button id="undoBtn" class="btn btn-small btn-secondary hidden" style="width: 100%; margin-top: 1rem;">
-                        ↩️ 前に戻す (Undo)
+                        前に戻す (Undo)
                     </button>
 
-                    <div class="mt-lg pt-md" style="border-top: 1px solid var(--border-color);">
-                        <button id="finishGameBtn" class="btn btn-danger" style="width: 100%;">
-                            🏁 クイズを終了して結果発表
+                    <div class="mt-lg pt-md" style="border-top: var(--stroke-thin) solid var(--ink);">
+                        <button id="finishGameBtn" class="btn btn-ink" style="width: 100%;">
+                            クイズを終了して結果発表
                         </button>
                     </div>
                 </div>
@@ -177,29 +186,29 @@
             </aside>
         </div>
 
-        <button class="btn btn-icon btn-secondary settings-toggle" id="settingsToggle">⚙️</button>
+        <button class="btn btn-small btn-secondary settings-toggle" id="settingsToggle">設定</button>
     </main>
 
     <div id="shareOverlay" class="share-overlay">
         <div class="share-modal card text-center">
             <div class="flex-between mb-md">
-                <h2>📱 参加QRコード</h2>
-                <button class="btn btn-small btn-secondary" id="closeShareOverlay">✕ 閉じる</button>
+                <h2>参加QRコード</h2>
+                <button class="btn btn-small btn-secondary" id="closeShareOverlay">閉じる</button>
             </div>
             <p class="text-secondary mb-md">途中参加・復帰する人にこのQRコードを見せてください。</p>
             <div class="local-qr-wrap">
                 <img id="shareQrCode" class="local-qr" alt="参加用QRコード">
             </div>
             <input type="text" class="input" id="shareModalUrl" readonly style="text-align: center;">
-            <button class="btn btn-small btn-secondary mt-sm" id="copyShareModalUrl">📋 コピー</button>
+            <button class="btn btn-small btn-secondary mt-sm" id="copyShareModalUrl">コピー</button>
         </div>
     </div>
 
     <div id="settingsOverlay" class="settings-overlay">
         <div class="settings-modal">
             <div class="flex-between mb-lg">
-                <h2>⚙️ ルール設定</h2>
-                <button class="btn btn-small btn-secondary" id="closeSettings">✕ 閉じる</button>
+                <h2>ルール設定</h2>
+                <button class="btn btn-small btn-secondary" id="closeSettings">閉じる</button>
             </div>
 
             <div class="setting-row">
@@ -217,13 +226,24 @@
                     <button class="setting-option active" data-setting="answerRule" data-value="classic">従来ルール</button>
                     <button class="setting-option" data-setting="answerRule" data-value="support">支持投票ルール</button>
                     <button class="setting-option" data-setting="answerRule" data-value="trueFalse">◯×クイズ</button>
+                    <button class="setting-option" data-setting="answerRule" data-value="seasonal">季節・新年クイズ</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <span class="setting-label">同着として抽選する時間差</span>
+                <div class="setting-options">
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="0">0ms</button>
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="10">10ms</button>
+                    <button class="setting-option active" data-setting="tieWindowMs" data-value="20">20ms</button>
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="50">50ms</button>
                 </div>
             </div>
 
             <div class="setting-row">
                 <span class="setting-label">正解時の配点</span>
                 <div class="setting-options">
-                    <span class="text-secondary">支持投票: 回答者 +2pt / ○支持者 +1pt。◯×クイズ: 正解者全員に設定点。</span>
+                    <span class="text-secondary">支持投票: 回答者 +2pt / ○支持者 +1pt。◯×・季節クイズ: 正解者全員に設定点。</span>
                 </div>
             </div>
 

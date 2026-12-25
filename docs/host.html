@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>🎯 早押しクイズ - ホスト</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <title>早押しクイズ - ホスト</title>
+    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="icon" href="img/lets-mark.png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -40,15 +41,15 @@
 
         .info-label {
             font-size: 0.8rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            font-weight: 700;
+            color: var(--ink-muted);
+            line-height: 1.3;
         }
 
         .info-value {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--accent-cyan);
+            font-size: 1.4rem;
+            font-weight: 900;
+            line-height: 1.3;
         }
 
         .main-grid {
@@ -82,11 +83,21 @@
             margin-top: 24px;
         }
 
+        .judge-choice-group {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
         .judge-btn {
-            width: 100px;
-            height: 100px;
+            width: 116px;
+            height: 116px;
+            padding: 0;
             border-radius: 50%;
-            font-size: 3rem;
+            font-size: 4rem;
+            font-weight: 900;
+            line-height: 1;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -105,7 +116,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(31, 31, 31, 0.72);
             z-index: 200;
             display: none;
             align-items: center;
@@ -125,7 +136,7 @@
             align-items: center;
             justify-content: center;
             padding: 20px;
-            background: rgba(0, 0, 0, 0.82);
+            background: rgba(31, 31, 31, 0.72);
         }
 
         .share-overlay.active {
@@ -138,10 +149,11 @@
         }
 
         .settings-modal {
-            background: var(--bg-secondary);
-            border-radius: var(--radius-xl);
-            padding: 32px;
-            max-width: 600px;
+            background: var(--white);
+            border: var(--stroke-bold) solid var(--ink);
+            border-radius: var(--radius-card);
+            padding: 28px;
+            max-width: 680px;
             width: 100%;
             max-height: 80vh;
             overflow-y: auto;
@@ -178,6 +190,16 @@
             max-height: 400px;
             overflow-y: auto;
         }
+
+        .judge-btn[data-season-judge] {
+            width: 92px;
+            height: 92px;
+            font-size: 2.2rem;
+        }
+
+        .judge-btn[data-season-judge="newYear"] {
+            font-size: 1.7rem;
+        }
     </style>
 </head>
 
@@ -185,23 +207,23 @@
     <!-- セットアップ画面 -->
     <div id="setupScreen" class="setup-screen">
         <div class="card setup-card text-center">
-            <h1>👑 ホスト設定</h1>
+            <h1>ホスト設定</h1>
 
             <!-- 選択画面 -->
             <div id="choiceSection">
                 <p class="text-secondary mb-lg">クイズルームの設定を選んでください</p>
                 <div class="control-buttons" style="flex-direction: column; gap: 16px;">
                     <button class="btn btn-primary btn-large" id="showCreateBtn" style="width: 100%;">
-                        ☁️ オンライン版でルームを作る
+                        オンライン版でルームを作る
                     </button>
                     <button class="btn btn-secondary btn-large" onclick="location.href='local-start.html'" style="width: 100%;">
-                        🖥️ このMacでローカル版を開始
+                        このMacでローカル版を開始
                     </button>
                     <button class="btn btn-secondary btn-large" id="showResumeBtn" style="width: 100%;">
-                        🔄 ルームを再開する
+                        ルームを再開する
                     </button>
                     <button class="btn btn-secondary" onclick="location.href='index.html'" style="width: 100%;">
-                        🏠 TOPへ戻る
+                        TOPへ戻る
                     </button>
                 </div>
             </div> <!-- choiceSection end -->
@@ -245,7 +267,7 @@
                     <div id="qrcode" style="display: flex; justify-content: center; margin-bottom: 20px;"></div>
                     <input type="text" class="input" id="shareUrl" readonly style="text-align: center;">
                     <button class="btn btn-small btn-secondary mt-sm" id="copyUrlBtn">
-                        📋 コピー
+                        コピー
                     </button>
                 </div>
 
@@ -256,16 +278,17 @@
 
                 <div class="mt-lg">
                     <button class="btn btn-primary btn-large" id="autoJoinBtn">
-                        🚀 ホストとして開始
+                        ホストとして開始
                     </button>
                     <button class="btn btn-secondary mt-md" id="settingsTogglePre" style="width: 100%;">
-                        ⚙️ ルール設定
+                        ルール設定
                     </button>
                     <!-- 戻るボタン位置変更 -->
                     <button class="btn btn-small btn-secondary mt-md" id="backToChoiceFromCreated"
                         style="width: 100%;">戻る</button>
                 </div>
             </div>
+            <img class="brand-logo" src="img/lets-horizontal.png" alt="塾Let's 積み重ねる学習塾">
         </div> <!-- card end -->
     </div> <!-- setupScreen end -->
 
@@ -279,7 +302,7 @@
                 </div>
                 <div class="info-item">
                     <span class="info-label">ホストPIN</span>
-                    <span class="info-value" id="headerPin" style="color: var(--accent-purple);">----</span>
+                    <span class="info-value" id="headerPin">----</span>
                 </div>
                 <div class="info-item">
                     <span class="info-label">参加者</span>
@@ -292,7 +315,7 @@
                 <div id="roomStateBadge" class="badge badge-waiting">WAITING</div>
             </div>
             <div class="control-buttons" style="margin-top: 0;">
-                <button id="showShareBtn" class="btn btn-small btn-secondary">📱 参加QR</button>
+                <button id="showShareBtn" class="btn btn-small btn-secondary">参加QR</button>
                 <button id="backToSetupBtn" class="btn btn-small btn-secondary">戻る</button>
             </div>
         </header>
@@ -301,13 +324,13 @@
             <div class="card control-center">
                 <!-- 問題数表示 -->
                 <div class="text-center mb-lg">
-                    <h2 style="font-size: 4rem; color: var(--accent-cyan); margin: 0;">第<span
+                    <h2 class="round-title">第<span
                             id="roundNumberDisplay">1</span>問</h2>
                 </div>
 
                 <!-- ランキング表示エリア（終了時に表示） -->
                 <div id="finalRankingSection" class="hidden">
-                    <h3 class="text-center text-accent mb-md">🏆 最終結果 🏆</h3>
+                    <h3 class="text-center text-accent mb-md"><span class="hl">最終結果</span></h3>
                     <div class="final-ranking-grid">
                         <div>
                             <h4 class="text-center mb-sm">チーム</h4>
@@ -325,7 +348,7 @@
                     <!-- 状態表示エリア（固定高さ） -->
                     <div style="min-height: 280px; display: flex; flex-direction: column; justify-content: center; align-items: center;">
                         <!-- 判定結果表示（正解/不正解） -->
-                        <div id="judgementDisplay" class="hidden" style="text-align: center; font-size: 100px; font-weight: bold; margin-bottom: 20px;">
+                        <div id="judgementDisplay" class="hidden judgement-mark">
                             <span id="judgementIcon">○</span>
                         </div>
 
@@ -334,6 +357,7 @@
                             <p class="text-muted">先着</p>
                             <div class="winner-name" id="winnerName">---</div>
                             <div class="winner-time"><span id="reactionTime">0</span> ms</div>
+                            <p id="tieResult" class="text-secondary hidden"></p>
                         </div>
                         <p id="supportVoteCount" class="text-secondary hidden" style="margin-top: 12px;"></p>
 
@@ -344,30 +368,39 @@
 
                         <!-- 判定ボタン -->
                         <div id="judgeButtons" class="judge-buttons hidden">
-                            <button class="btn btn-success judge-btn" id="correctBtn">○</button>
-                            <button class="btn btn-danger judge-btn" id="wrongBtn">×</button>
+                            <div id="standardJudgeButtons" class="judge-choice-group">
+                                <button class="btn btn-success judge-btn" id="correctBtn">○</button>
+                                <button class="btn btn-danger judge-btn" id="wrongBtn">×</button>
+                            </div>
+                            <div id="seasonJudgeButtons" class="judge-choice-group hidden">
+                                <button class="btn btn-primary judge-btn" data-season-judge="spring">春</button>
+                                <button class="btn btn-primary judge-btn" data-season-judge="summer">夏</button>
+                                <button class="btn btn-primary judge-btn" data-season-judge="autumn">秋</button>
+                                <button class="btn btn-primary judge-btn" data-season-judge="winter">冬</button>
+                                <button class="btn btn-primary judge-btn" data-season-judge="newYear">新年</button>
+                            </div>
                         </div>
 
                         <!-- 進行ボタン -->
                         <div class="control-buttons">
                             <button class="btn btn-primary btn-large" id="openBtn">
-                                🔓 回答再開 (Open)
+                                回答再開 (Open)
                             </button>
                             <button class="btn btn-secondary btn-large" id="nextBtn">
-                                ➡️ 次の問題へ
+                                次の問題へ
                             </button>
                         </div>
                     </div>
 
                     <!-- Undoボタン -->
                     <button id="undoBtn" class="btn btn-small btn-secondary hidden" style="width: 100%; margin-top: 1rem;">
-                        ↩️ 前に戻す (Undo)
+                        前に戻す (Undo)
                     </button>
 
                     <!-- 終了ボタンエリア -->
-                    <div class="mt-lg pt-md" style="border-top: 1px solid var(--border-color);">
-                        <button id="finishGameBtn" class="btn btn-danger" style="width: 100%;">
-                            🏁 クイズを終了して結果発表
+                    <div class="mt-lg pt-md" style="border-top: var(--stroke-thin) solid var(--ink);">
+                        <button id="finishGameBtn" class="btn btn-ink" style="width: 100%;">
+                            クイズを終了して結果発表
                         </button>
                     </div>
                 </div><!-- /controlSection -->
@@ -382,21 +415,21 @@
         </div>
 
         <!-- 設定ボタン -->
-        <button class="btn btn-icon btn-secondary settings-toggle" id="settingsToggle">
-            ⚙️
+        <button class="btn btn-small btn-secondary settings-toggle" id="settingsToggle">
+            設定
         </button>
     </div>
 
     <div id="shareOverlay" class="share-overlay">
         <div class="share-modal card text-center">
             <div class="flex-between mb-md">
-                <h2>📱 参加QRコード</h2>
-                <button class="btn btn-small btn-secondary" id="closeShareOverlay">✕ 閉じる</button>
+                <h2>参加QRコード</h2>
+                <button class="btn btn-small btn-secondary" id="closeShareOverlay">閉じる</button>
             </div>
             <p class="text-secondary mb-md">途中参加・復帰する人にこのQRコードを見せてください。</p>
             <div id="shareQrcode" style="display: flex; justify-content: center; margin-bottom: 20px;"></div>
             <input type="text" class="input" id="shareModalUrl" readonly style="text-align: center;">
-            <button class="btn btn-small btn-secondary mt-sm" id="copyShareModalUrl">📋 コピー</button>
+            <button class="btn btn-small btn-secondary mt-sm" id="copyShareModalUrl">コピー</button>
         </div>
     </div>
 
@@ -404,8 +437,8 @@
     <div id="settingsOverlay" class="settings-overlay">
         <div class="settings-modal">
             <div class="flex-between mb-lg">
-                <h2>⚙️ ルール設定</h2>
-                <button class="btn btn-small btn-secondary" id="closeSettings">✕ 閉じる</button>
+                <h2>ルール設定</h2>
+                <button class="btn btn-small btn-secondary" id="closeSettings">閉じる</button>
             </div>
 
             <div class="setting-row">
@@ -424,16 +457,26 @@
                     <button class="setting-option active" data-setting="answerRule" data-value="classic">従来ルール</button>
                     <button class="setting-option" data-setting="answerRule" data-value="support">支持投票ルール</button>
                     <button class="setting-option" data-setting="answerRule" data-value="trueFalse">◯×クイズ</button>
+                    <button class="setting-option" data-setting="answerRule" data-value="season">季節クイズ</button>
                 </div>
             </div>
 
             <div class="setting-row">
                 <span class="setting-label">正解時の配点</span>
                 <div class="setting-options">
-                    <span class="text-secondary">支持投票: 回答者 +2pt / ○支持者 +1pt。◯×クイズ: 正解者全員に設定点。</span>
+                    <span class="text-secondary">支持投票: 回答者 +2pt / ○支持者 +1pt。選択クイズ: 正解者全員に設定点。</span>
                 </div>
             </div>
 
+            <div class="setting-row">
+                <span class="setting-label">同着抽選の幅</span>
+                <div class="setting-options">
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="0">0ms</button>
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="10">10ms</button>
+                    <button class="setting-option active" data-setting="tieWindowMs" data-value="20">20ms</button>
+                    <button class="setting-option" data-setting="tieWindowMs" data-value="50">50ms</button>
+                </div>
+            </div>
             <div class="setting-row">
                 <span class="setting-label">誤答減点</span>
                 <div class="setting-options">
@@ -578,7 +621,8 @@
                 // openBtn
                 document.getElementById('openBtn').addEventListener('click', async () => {
                     playSound('open');
-                    await roomManager.openBuzz();
+                    const result = await roomManager.openBuzz();
+                    if (!result?.success) alert('接続と時刻同期が完了してから、もう一度開始してください');
                 });
 
                 // 正解
@@ -600,10 +644,18 @@
                         return;
                     }
                     playSound('wrong');
+                    const judgedOpenId = roomManager.currentRoom?.openId;
                     await roomManager.judge('wrong');
                     setTimeout(async () => {
-                        await roomManager.openBuzz(false);
+                        const room = roomManager.currentRoom;
+                        if (room?.openId === judgedOpenId && room.roomState === 'LOCKED' && !room.winner) await roomManager.openBuzz(false);
                     }, 500);
+                });
+                document.querySelectorAll('[data-season-judge]').forEach(button => {
+                    button.addEventListener('click', async () => {
+                        playSound('correct');
+                        await roomManager.judgeSeason(button.dataset.seasonJudge);
+                    });
                 });
 
                 // 次へ
@@ -669,9 +721,9 @@
                 const urlInput = document.getElementById('shareUrl');
                 urlInput.select();
                 navigator.clipboard.writeText(urlInput.value).then(() => {
-                    document.getElementById('copyUrlBtn').textContent = '✓ コピーしました';
+                    document.getElementById('copyUrlBtn').textContent = 'コピーしました';
                     setTimeout(() => {
-                        document.getElementById('copyUrlBtn').textContent = '📋 コピー';
+                        document.getElementById('copyUrlBtn').textContent = 'コピー';
                     }, 2000);
                 });
             });
@@ -695,9 +747,9 @@
                 const urlInput = document.getElementById('shareModalUrl');
                 urlInput.select();
                 navigator.clipboard.writeText(urlInput.value).then(() => {
-                    document.getElementById('copyShareModalUrl').textContent = '✓ コピーしました';
+                    document.getElementById('copyShareModalUrl').textContent = 'コピーしました';
                     setTimeout(() => {
-                        document.getElementById('copyShareModalUrl').textContent = '📋 コピー';
+                        document.getElementById('copyShareModalUrl').textContent = 'コピー';
                     }, 2000);
                 });
             });
@@ -882,18 +934,20 @@
                 const hasPenalty = pVals.some(p =>
                     p.playerState === 'LOCKED_PENALTY_THIS' || p.playerState === 'LOCKED_PENALTY_NEXT'
                 );
-                const trueFalseAnswerablePlayers = pVals.filter(p =>
+                const choiceAnswerablePlayers = pVals.filter(p =>
                     p.playerState !== 'LOCKED_PENALTY_THIS' &&
                     p.playerState !== 'LOCKED_PENALTY_NEXT'
                 );
-                const trueFalseAnsweredTokens = new Set(Object.keys(room.trueFalseAnswers || {}));
-                const trueFalseAnsweredCount = trueFalseAnswerablePlayers.filter(p => trueFalseAnsweredTokens.has(p.playerToken)).length;
-                const isTrueFalseJudged = room.roomState === 'WAITING' && room.canAdvance && (room.lastJudgement === 'circle' || room.lastJudgement === 'cross');
+                const answerMap = room.rules?.answerRule === 'season' ? (room.seasonAnswers || {}) : (room.trueFalseAnswers || {});
+                const choiceAnsweredTokens = new Set(Object.keys(answerMap));
+                const choiceAnsweredCount = choiceAnswerablePlayers.filter(p => choiceAnsweredTokens.has(p.playerToken)).length;
+                const isChoiceMode = room.rules?.answerRule === 'trueFalse' || room.rules?.answerRule === 'season';
+                const isChoiceJudged = isChoiceMode && room.roomState === 'WAITING' && room.canAdvance && ['circle', 'cross', 'spring', 'summer', 'autumn', 'winter', 'newYear'].includes(room.lastJudgement);
 
                 if (room.roomState === 'WAITING') {
                     // 正解(winner)が出た後は canAdvance=true。その間はボタン不要（ユーザー要望）
                     // ただし、ペナルティが残っている場合は表示（解除のため）
-                    showOpenBtn = isTrueFalseJudged ? false : (!room.canAdvance || hasPenalty);
+                    showOpenBtn = isChoiceJudged ? false : (!room.canAdvance || hasPenalty);
                 } else if (room.roomState === 'LOCKED') {
                     if (room.winner) {
                         showOpenBtn = false;
@@ -915,24 +969,24 @@
                 // openBtn のテキストを動的に設定
                 const isFirstWait = (rNum === 1) && room.roomState === 'WAITING' && !room.openTimestamp;
                 if (isFirstWait) {
-                    openBtn.textContent = '🚀 クイズスタート！';
+                    openBtn.textContent = 'クイズスタート！';
                 } else if (hasPenalty || room.roomState === 'OPEN') {
                     // ペナルティ中 または OPEN 状態は「全員ペナルティ解除」
-                    openBtn.textContent = '🔓 全員ペナルティ解除';
+                    openBtn.textContent = '全員ペナルティ解除';
                 } else {
-                    openBtn.textContent = '🔓 回答再開';
+                    openBtn.textContent = '回答再開';
                 }
 
                 if (isFirstWait) {
                     waitingDisplay.innerHTML = '<p class="text-secondary" style="font-size: 1.2rem;">参加者が揃ったら、「クイズスタート」をタップ！</p>';
                 } else if (room.roomState === 'OPEN') {
                     // 回答受付中
-                    waitingDisplay.innerHTML = room.rules?.answerRule === 'trueFalse'
-                        ? '<p class="text-success" style="font-size: 1.2rem;">◯×回答受付中... 正解を選んでください</p>'
-                        : '<p class="text-success" style="font-size: 1.2rem;">🔹 回答受付中... （ボタンを連打できます！）</p>';
+                    waitingDisplay.innerHTML = isChoiceMode
+                        ? `<p class="text-success" style="font-size: 1.2rem;">${room.rules?.answerRule === 'season' ? '季節・新年' : '◯×'}回答受付中... 正解を選んでください</p>`
+                        : '<p class="text-success" style="font-size: 1.2rem;">回答受付中... （ボタンを連打できます！）</p>';
                 } else if (room.canAdvance) {
                     // 正解(または誤答)後に canAdvance=true になった際。
-                    waitingDisplay.innerHTML = isTrueFalseJudged
+                    waitingDisplay.innerHTML = isChoiceJudged
                         ? '<p class="text-accent" style="font-size: 1.2rem;">判定完了。「次の問題へ」を押してください</p>'
                         : '<p class="text-accent" style="font-size: 1.2rem;">正解！「次の問題へ」を押してください</p>';
                 } else if (showOpenBtn) {
@@ -942,9 +996,9 @@
                     waitingDisplay.innerHTML = '';
                 }
 
-                const isJudgedCorrect = room.roomState === 'WAITING' && room.canAdvance && room.openTimestamp && !isTrueFalseJudged;
+                const isJudgedCorrect = room.roomState === 'WAITING' && room.canAdvance && room.openTimestamp && !isChoiceJudged;
                 const isJudgedWrong = room.roomState === 'LOCKED' && room.canAdvance && !room.winner;
-                const judgementStateKey = isTrueFalseJudged ? `tf-${room.lastJudgement}-${rNum}` : isJudgedCorrect ? `correct-${rNum}` : isJudgedWrong ? `wrong-${rNum}` : null;
+                const judgementStateKey = isChoiceJudged ? `choice-${room.lastJudgement}-${rNum}` : isJudgedCorrect ? `correct-${rNum}` : isJudgedWrong ? `wrong-${rNum}` : null;
 
                 if (!judgementStateKey) {
                     if (judgementTimeoutId) {
@@ -993,7 +1047,7 @@
                         judgeButtons.classList.add('hidden');
                         winnerDisplay.classList.add('hidden');
                         supportVoteCount.classList.add('hidden');
-                        if (isJudgedCorrect || isTrueFalseJudged) {
+                        if (isJudgedCorrect || isChoiceJudged) {
                             // 正解：大きな◯だけを表示
                             if (judgementResolvedKey === judgementStateKey) {
                                 if (judgementDisplay) judgementDisplay.classList.add('hidden');
@@ -1002,8 +1056,9 @@
                                 waitingDisplay.classList.add('hidden');
                             } else {
                                 if (judgementIcon) {
-                                    judgementIcon.textContent = isTrueFalseJudged && room.lastJudgement === 'cross' ? '×' : '◯';
-                                    judgementIcon.style.color = isTrueFalseJudged && room.lastJudgement === 'cross' ? 'var(--accent-red)' : 'var(--accent-green)';
+                                    const labels = { circle: '○', cross: '×', spring: '春', summer: '夏', autumn: '秋', winter: '冬', newYear: '新年' };
+                                    judgementIcon.textContent = isChoiceJudged ? labels[room.lastJudgement] : '◯';
+                                    judgementIcon.style.color = isChoiceJudged && room.lastJudgement === 'cross' ? 'var(--wrong)' : 'var(--correct)';
                                 }
                                 if (judgementDisplay) judgementDisplay.classList.remove('hidden');
                                 waitingDisplay.classList.add('hidden');
@@ -1029,17 +1084,19 @@
                     case 'OPEN':
                         badge.classList.add('badge-open');
                         badge.textContent = 'OPEN';
-                        judgeButtons.classList.toggle('hidden', room.rules?.answerRule !== 'trueFalse');
+                        judgeButtons.classList.toggle('hidden', !isChoiceMode);
+                        document.getElementById('standardJudgeButtons').classList.toggle('hidden', room.rules?.answerRule === 'season');
+                        document.getElementById('seasonJudgeButtons').classList.toggle('hidden', room.rules?.answerRule !== 'season');
                         document.getElementById('correctBtn').textContent = '○';
                         document.getElementById('wrongBtn').textContent = '×';
                         winnerDisplay.classList.add('hidden');
-                        if (room.rules?.answerRule === 'trueFalse') {
-                            supportVoteCount.textContent = `回答済み: ${trueFalseAnsweredCount} / ${trueFalseAnswerablePlayers.length}人`;
+                        if (isChoiceMode) {
+                            supportVoteCount.textContent = `回答済み: ${choiceAnsweredCount} / ${choiceAnswerablePlayers.length}人`;
                             supportVoteCount.classList.remove('hidden');
                         } else {
                             supportVoteCount.classList.add('hidden');
                         }
-                        waitingDisplay.classList.toggle('hidden', room.rules?.answerRule !== 'trueFalse');
+                        waitingDisplay.classList.toggle('hidden', !isChoiceMode);
                         // 判定結果表示を隠す
                         document.getElementById('judgementDisplay').classList.add('hidden');
                         break;
@@ -1063,7 +1120,7 @@
                             } else {
                                 if (judgementIcon) {
                                     judgementIcon.textContent = '×';
-                                    judgementIcon.style.color = 'var(--accent-red)';
+                                    judgementIcon.style.color = 'var(--wrong)';
                                 }
                                 if (judgementDisplay) judgementDisplay.classList.remove('hidden');
                                 winnerDisplay.classList.add('hidden');
@@ -1097,6 +1154,10 @@
                             }
                             document.getElementById('winnerName').textContent = room.winner.displayName;
                             document.getElementById('reactionTime').textContent = room.winner.reactionTime || 0;
+                            const ties = room.winner.tieCandidates || [];
+                            const tieResult = document.getElementById('tieResult');
+                            tieResult.classList.toggle('hidden', ties.length < 2);
+                            tieResult.textContent = ties.length > 1 ? `同着抽選（${room.winner.tieWindowMs}ms以内）: ${ties.map(p => p.displayName).join('・')} → ${room.winner.displayName}さん` : '';
                             if (judgementDisplay) judgementDisplay.classList.add('hidden');
                         } else {
                             // その他：何も表示
@@ -1184,7 +1245,7 @@
 
                     const teamName = escapeHtml(team.teamName || 'チーム');
                     const teamScore = team.score || 0;
-                    const teamColor = team.color || 'var(--accent-cyan)';
+                    const teamColor = team.color || 'var(--sun)';
 
                     return `
                         <details class="team-group">
@@ -1213,7 +1274,7 @@
                     }).join('');
                     playerList.innerHTML += `
                         <details class="team-group">
-                            <summary class="team-summary" style="--team-color: var(--accent-red);">
+                            <summary class="team-summary" style="--team-color: var(--white);">
                                 <span class="team-name">未所属</span>
                                 <span class="team-meta">${unassigned.length}人</span>
                                 <span class="team-score">-</span>
@@ -1237,7 +1298,7 @@
 
                     const currentValue = setting === 'answerRule'
                         ? (currentRules[setting] || 'classic')
-                        : currentRules[setting];
+                        : (setting === 'tieWindowMs' ? (currentRules[setting] ?? 20) : currentRules[setting]);
                     if (currentValue === value) {
                         btn.classList.add('active');
                     } else {
@@ -1309,10 +1370,10 @@
                 listEl.innerHTML = sorted.map((p, i) => {
                     const score = p.individualScore !== undefined ? p.individualScore : (p.score || 0);
                     return `
-                        <li class="ranking-item ${i === 0 ? 'highlight' : ''}" style="margin-bottom: 8px; padding: 12px; background: var(--bg-card); border-radius: 8px; display: flex; justify-content: space-between;">
-                            <span class="ranking-rank" style="font-weight: bold; font-size: 1.2rem; min-width: 30px;">${i + 1}.</span>
-                            <span class="ranking-name" style="flex: 1; margin-left: 10px;">${escapeHtml(p.displayName)}</span>
-                            <span class="ranking-score" style="font-weight: bold; color: var(--accent-cyan);">${score}pt</span>
+                        <li class="ranking-item ${i === 0 ? 'highlight' : ''}">
+                            <span class="ranking-rank">${i + 1}</span>
+                            <span class="ranking-name">${escapeHtml(p.displayName)}</span>
+                            <span class="ranking-score">${score}pt</span>
                         </li>
                     `;
                 }).join('');
@@ -1346,11 +1407,11 @@
                         return `<span class="team-member-chip">${escapeHtml(p.displayName)} ${score}pt</span>`;
                     }).join('');
                     const teamName = escapeHtml(team.teamName || 'チーム');
-                    const teamColor = team.color || 'var(--accent-cyan)';
+                    const teamColor = team.color || 'var(--sun)';
                     return `
-                        <li class="ranking-item" style="margin-bottom: 12px; padding: 12px; background: var(--bg-card); border-radius: 8px;">
+                        <li class="ranking-item team-ranking-item">
                             <div class="team-ranking-header" style="--team-color: ${teamColor};">
-                                <span class="ranking-rank" style="font-weight: bold; font-size: 1.2rem; min-width: 30px;">${i + 1}.</span>
+                                <span class="ranking-rank">${i + 1}</span>
                                 <span class="team-name">${teamName}</span>
                                 <span class="team-score">${team.score || 0}pt</span>
                             </div>
@@ -1404,7 +1465,7 @@
             vEl.style.position = 'fixed';
             vEl.style.bottom = '10px';
             vEl.style.right = '10px';
-            vEl.style.color = 'rgba(255,255,255,0.3)';
+            vEl.style.color = 'var(--ink-muted)';
             vEl.style.fontSize = '0.8rem';
             vEl.textContent = window.APP_VERSION || 'v1.7.0';
             document.body.appendChild(vEl);

@@ -5,8 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="description" content="教室で使える早押しクイズアプリ - リアルタイムで盛り上がろう！">
-    <title>🎯 早押しクイズ</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <title>早押しクイズ｜塾レッツ</title>
+    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="icon" href="img/lets-mark.png">
     <style>
         .landing-container {
             min-height: 100vh;
@@ -14,49 +15,74 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 24px 20px 56px;
         }
 
-        .logo {
-            font-size: clamp(4rem, 10vw, 8rem);
-            margin-bottom: 0;
-            animation: float 3s ease-in-out infinite;
+        .landing-main {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 48px;
+            width: 100%;
         }
 
-        @keyframes float {
+        .landing-character {
+            display: block;
+            width: auto;
+            height: min(56vh, 460px);
+        }
 
-            0%,
-            100% {
-                transform: translateY(0);
+        .landing-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 480px;
+            padding: 32px;
+        }
+
+        .landing-panel .chip {
+            align-self: flex-start;
+            margin-bottom: 14px;
+        }
+
+        .landing-panel h1 {
+            margin-bottom: 6px;
+        }
+
+        @media (max-width: 860px) {
+            .landing-main {
+                flex-direction: column;
+                gap: 12px;
             }
 
-            50% {
-                transform: translateY(-10px);
+            .landing-character {
+                height: 190px;
+            }
+
+            .landing-panel {
+                padding: 22px;
             }
         }
 
         .tagline {
-            font-size: clamp(1rem, 2vw, 1.3rem);
-            color: var(--text-secondary);
-            margin-bottom: 48px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 24px;
             text-align: center;
         }
 
         .action-buttons {
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 0;
             width: 100%;
             max-width: 400px;
         }
 
         .action-btn {
-            padding: 28px 48px;
-            font-size: 1.3rem;
-        }
-
-        .action-btn .emoji {
-            font-size: 1.5rem;
+            padding: 16px 20px;
+            font-size: 1.15rem;
         }
 
         .divider {
@@ -65,16 +91,16 @@
             gap: 16px;
             width: 100%;
             max-width: 400px;
-            margin: 24px 0;
-            color: var(--text-muted);
+            margin: 18px 0;
+            font-weight: 800;
         }
 
         .divider::before,
         .divider::after {
             content: '';
             flex: 1;
-            height: 1px;
-            background: rgba(255, 255, 255, 0.1);
+            height: 2px;
+            background: var(--ink);
         }
 
         .join-form {
@@ -85,17 +111,20 @@
         .room-input {
             font-size: 1.5rem;
             text-align: center;
-            letter-spacing: 8px;
+            letter-spacing: 0.2em;
             text-transform: uppercase;
-            font-weight: 700;
+            font-weight: 900;
         }
     </style>
 </head>
 
 <body>
-    <div class="landing-container">
-        <div class="logo">🎯</div>
-        <h1>早押しクイズ</h1>
+    <div class="landing-container grid-paper">
+        <div class="landing-main">
+        <img class="landing-character" src="img/jukucho-pencil.png" alt="塾長ヒーロー「塾Let'sで学び、ヒーローになろう！」">
+        <div class="card landing-panel">
+        <span class="chip">クイズ</span>
+        <h1><span class="hl">早押しクイズ</span></h1>
         <p class="tagline">みんなで盛り上がろう！リアルタイム早押しバトル</p>
 
         <div class="action-buttons">
@@ -104,19 +133,20 @@
                     <input type="text" class="input room-input" id="roomCodeInput" placeholder="ROOM-CODE" maxlength="6"
                         pattern="[A-Za-z0-9]{6}" autocomplete="off" autocapitalize="characters">
                 </div>
-                <button type="submit" class="btn btn-secondary action-btn" style="width: 100%;">
-                    <span class="emoji">🎮</span>
+                <button type="submit" class="btn btn-primary action-btn" style="width: 100%;">
                     ルームに参加する（Player）
                 </button>
             </form>
 
             <div class="divider">または</div>
 
-            <a href="host.html" class="btn btn-primary action-btn">
-                <span class="emoji">👑</span>
+            <a href="host.html" class="btn btn-secondary action-btn">
                 ルームを作る/再開（Host）
             </a>
         </div>
+        </div>
+        </div>
+        <img class="brand-logo" src="img/lets-horizontal.png" alt="塾Let's 積み重ねる学習塾">
     </div>
 
     <script>
@@ -154,7 +184,7 @@
             vEl.style.position = 'fixed';
             vEl.style.bottom = '10px';
             vEl.style.right = '10px';
-            vEl.style.color = 'rgba(255,255,255,0.3)';
+            vEl.style.color = 'var(--ink-muted)';
             vEl.style.fontSize = '0.8rem';
             vEl.textContent = window.APP_VERSION || 'v1.6.1';
             document.body.appendChild(vEl);

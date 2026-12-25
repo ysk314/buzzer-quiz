@@ -5,7 +5,9 @@ let room;
 let previousState;
 let judgementTimeoutId = null;
 let joinUrl = '';
+let hostReady = false;
 let pendingRules = {
+    tieWindowMs: 20,
     answerRule: 'classic',
     wrongPoints: 0,
     allowNegative: false,
@@ -16,6 +18,7 @@ let pendingRules = {
 
 const sounds = {};
 const el = id => document.getElementById(id);
+const seasonLabels = { spring: '春', summer: '夏', autumn: '秋', winter: '冬', newyear: '新年' };
 
 function playSound(name) {
     sounds[name] ||= new Audio(`/assets/sounds/${name}.mp3`);
@@ -29,7 +32,7 @@ function showSetupSection(sectionId) {
     });
 }
 
-el('createRoomBtn').onclick = () => socket.emit('createRoom', result => {
+el('createRoomBtn').onclick = () => socket.connected && socket.emit('createRoom', result => {
     roomCode = result.roomCode;
     pin = result.pin;
     joinUrl = result.joinUrl || `${result.lanUrl}player.html?room=${roomCode}`;
@@ -89,9 +92,12 @@ el('settingsOverlay').onclick = event => {
 };
 
 function enterHostMode({ applyPendingRules } = { applyPendingRules: true }) {
+    if (!socket.connected) return;
     const rulesToApply = { ...pendingRules };
     socket.emit('hostAuth', { roomCode, pin }, auth => {
         if (!auth.success) return alert('ホスト認証に失敗しました');
+        hostReady = true;
+        document.querySelectorAll('#mainScreen button, #settingsOverlay button, #settingsOverlay input').forEach(control => { control.disabled = false; });
         el('setupScreen').classList.add('hidden');
         el('mainScreen').classList.remove('hidden');
         el('headerRoomCode').textContent = roomCode;
@@ -132,7 +138,8 @@ function closeSettings() {
 }
 
 function emit(event, payload = {}) {
-    socket.emit(event, { roomCode, ...payload }, result => {
+    if (!socket.connected || !hostReady) return;
+    socket.emit(event, { roomCode, openId: room?.openId, ...payload }, result => {
         if (!result?.success) alert('操作を受け付けられませんでした');
     });
 }
@@ -141,6 +148,13 @@ el('openBtn').onclick = () => {
     playSound('open');
     emit('openBuzz', { clearPenalties: room.roomState === 'OPEN' });
 };
+socket.on('disconnect', () => {
+    hostReady = false;
+    document.querySelectorAll('#mainScreen button, #settingsOverlay button, #settingsOverlay input').forEach(control => { control.disabled = true; });
+});
+socket.on('connect', () => {
+    if (roomCode && pin && room) enterHostMode({ applyPendingRules: false });
+});
 el('correctBtn').onclick = () => {
     if (room?.rules?.answerRule === 'trueFalse') {
         showJudgement('circle');
@@ -162,8 +176,17 @@ el('wrongBtn').onclick = () => {
     showJudgement('wrong');
     playSound('wrong');
     emit('judge', { result: 'wrong' });
-    setTimeout(() => emit('openBuzz', { clearPenalties: false }), 250);
+    const judgedOpenId = room?.openId;
+    setTimeout(() => {
+        if (room?.openId === judgedOpenId && room.roomState === 'LOCKED' && !room.winner) emit('openBuzz', { clearPenalties: false });
+    }, 250);
 };
+document.querySelectorAll('[data-correct-season]').forEach(button => button.onclick = () => {
+    const correctAnswer = button.dataset.correctSeason;
+    showJudgement(correctAnswer);
+    playSound('correct');
+    emit('judgeSeason', { correctAnswer });
+});
 el('nextBtn').onclick = () => {
     playSound('open');
     emit('nextRound');
@@ -201,6 +224,7 @@ el('numTeamsInput').onchange = event => {
 };
 
 el('createTeamsBtn').onclick = () => {
+    if (!socket.connected || !hostReady) return;
     const playerCount = room?.players?.length || 0;
     if (playerCount < 4) return alert('チーム作成には4人以上の参加者が必要です');
     const numTeams = normalizeTeamCount(el('numTeamsInput').value, playerCount);
@@ -261,6 +285,18 @@ function trueFalseAnswerStats(players) {
     };
 }
 
+function seasonalAnswerStats(players) {
+    const answerable = players.filter(player =>
+        player.playerState !== 'LOCKED_PENALTY_THIS' &&
+        player.playerState !== 'LOCKED_PENALTY_NEXT'
+    );
+    const answeredTokens = new Set(Object.keys(room.seasonAnswers || {}));
+    return {
+        answered: answerable.filter(player => answeredTokens.has(player.playerToken)).length,
+        total: answerable.length
+    };
+}
+
 function renderMainState(players, hasWinner, hasPenalty) {
     const finished = room.roomState === 'FINISHED';
     el('controlSection').classList.toggle('hidden', finished);
@@ -274,6 +310,7 @@ function renderMainState(players, hasWinner, hasPenalty) {
     const winnerDisplay = el('winnerDisplay');
     const judgeButtons = el('judgeButtons');
     const voteCount = el('supportVoteCount');
+    const seasonJudgeButtons = el('seasonJudgeButtons');
     const judgementDisplay = el('judgementDisplay');
     const openBtn = el('openBtn');
     const nextBtn = el('nextBtn');
@@ -281,17 +318,20 @@ function renderMainState(players, hasWinner, hasPenalty) {
     const isFirstWait = room.roundNumber === 1 && room.roomState === 'WAITING' && !room.canUndo;
     const afterCorrect = room.roomState === 'WAITING' && room.lastJudgement === 'correct';
     const afterTrueFalse = room.roomState === 'WAITING' && (room.lastJudgement === 'circle' || room.lastJudgement === 'cross');
+    const afterSeason = room.roomState === 'WAITING' && Object.prototype.hasOwnProperty.call(seasonLabels, room.lastJudgement);
     const afterWrong = room.roomState === 'LOCKED' && room.lastJudgement === 'wrong';
     const showJudge = room.roomState === 'LOCKED' && hasWinner;
     const showTrueFalseJudge = room.rules?.answerRule === 'trueFalse' && room.roomState === 'OPEN';
-    const showOpen = !showJudge && (room.roomState === 'WAITING' || room.roomState === 'LOCKED' || (room.roomState === 'OPEN' && hasPenalty)) && !afterCorrect && !afterTrueFalse;
-    const showNext = afterCorrect || afterTrueFalse || afterWrong;
+    const showSeasonJudge = room.rules?.answerRule === 'seasonal' && room.roomState === 'OPEN';
+    const showOpen = !showJudge && (room.roomState === 'WAITING' || room.roomState === 'LOCKED' || (room.roomState === 'OPEN' && hasPenalty)) && !afterCorrect && !afterTrueFalse && !afterSeason;
+    const showNext = afterCorrect || afterTrueFalse || afterSeason || afterWrong;
 
     winnerDisplay.classList.toggle('hidden', !showJudge);
     judgeButtons.classList.toggle('hidden', !(showJudge || showTrueFalseJudge));
+    seasonJudgeButtons.classList.toggle('hidden', !showSeasonJudge);
     openBtn.classList.toggle('hidden', !showOpen);
     nextBtn.classList.toggle('hidden', !showNext);
-    voteCount.classList.toggle('hidden', !((room.rules?.answerRule === 'support' && showJudge) || showTrueFalseJudge));
+    voteCount.classList.toggle('hidden', !((room.rules?.answerRule === 'support' && showJudge) || showTrueFalseJudge || showSeasonJudge));
 
     if (!judgementTimeoutId && !afterCorrect && !afterWrong) {
         judgementDisplay.classList.add('hidden');
@@ -300,6 +340,9 @@ function renderMainState(players, hasWinner, hasPenalty) {
     if (showJudge) {
         el('winnerName').textContent = room.winner.displayName;
         el('reactionTime').textContent = room.winner.reactionTime || 0;
+        const tied = room.winner.tieCandidates || [];
+        el('tieInfo').classList.toggle('hidden', tied.length < 2);
+        el('tieInfo').textContent = tied.length > 1 ? `${room.winner.tieWindowMs}ms以内の同着 ${tied.map(player => player.displayName).join('・')} から抽選` : '';
         const votes = Object.values(room.supportVotes || {});
         const supported = votes.filter(vote => vote.choice === 'support').length;
         voteCount.textContent = `支持投票: ○ ${supported}人 / 回答済み ${votes.length}人`;
@@ -312,27 +355,32 @@ function renderMainState(players, hasWinner, hasPenalty) {
         voteCount.textContent = `回答済み: ${stats.answered} / ${stats.total}人`;
         waitingDisplay.innerHTML = '<p class="text-success" style="font-size: 1.2rem;">◯×回答受付中... 正解を選んでください</p>';
         waitingDisplay.classList.remove('hidden');
+    } else if (showSeasonJudge) {
+        const stats = seasonalAnswerStats(players);
+        voteCount.textContent = `回答済み: ${stats.answered} / ${stats.total}人`;
+        waitingDisplay.innerHTML = '<p class="text-success" style="font-size: 1.2rem;">季節・新年クイズ回答受付中... 正解を選んでください</p>';
+        waitingDisplay.classList.remove('hidden');
     } else if (isFirstWait) {
         el('correctBtn').textContent = '○';
         el('wrongBtn').textContent = '×';
-        openBtn.textContent = '🚀 クイズスタート！';
+        openBtn.textContent = 'クイズスタート！';
         waitingDisplay.innerHTML = '<p class="text-secondary" style="font-size: 1.2rem;">参加者が揃ったら、「クイズスタート」をタップ！</p>';
         waitingDisplay.classList.remove('hidden');
     } else if (room.roomState === 'OPEN') {
-        openBtn.textContent = hasPenalty ? '🔓 全員ペナルティ解除' : '🔓 回答再開';
-        waitingDisplay.innerHTML = '<p class="text-success" style="font-size: 1.2rem;">🔹 回答受付中... （ボタンを連打できます！）</p>';
+        openBtn.textContent = hasPenalty ? '全員ペナルティ解除' : '回答再開';
+        waitingDisplay.innerHTML = '<p class="text-success" style="font-size: 1.2rem;">回答受付中... （ボタンを連打できます！）</p>';
         waitingDisplay.classList.toggle('hidden', !hasPenalty);
-    } else if (afterCorrect || afterTrueFalse) {
+    } else if (afterCorrect || afterTrueFalse || afterSeason) {
         waitingDisplay.innerHTML = '<p class="text-accent" style="font-size: 1.2rem;">判定完了。「次の問題へ」を押してください</p>';
         waitingDisplay.classList.remove('hidden');
     } else if (afterWrong) {
-        openBtn.textContent = hasPenalty ? '🔓 全員ペナルティ解除' : '🔓 回答再開';
+        openBtn.textContent = hasPenalty ? '全員ペナルティ解除' : '回答再開';
         waitingDisplay.innerHTML = hasPenalty
             ? '<p class="text-secondary" style="font-size: 1.2rem;">「回答再開」でロック対象以外の回答を再開します</p>'
             : '<p class="text-secondary" style="font-size: 1.2rem;">「回答再開」または「次の問題へ」を選んでください</p>';
         waitingDisplay.classList.remove('hidden');
     } else {
-        openBtn.textContent = hasPenalty ? '🔓 全員ペナルティ解除' : '🔓 回答再開';
+        openBtn.textContent = hasPenalty ? '全員ペナルティ解除' : '回答再開';
         waitingDisplay.classList.toggle('hidden', showJudge);
     }
 
@@ -343,11 +391,13 @@ function renderMainState(players, hasWinner, hasPenalty) {
 function showJudgement(result) {
     const judgementDisplay = el('judgementDisplay');
     const judgementIcon = el('judgementIcon');
-    judgementIcon.textContent = (result === 'correct' || result === 'circle') ? '◯' : '×';
-    judgementIcon.style.color = (result === 'correct' || result === 'circle') ? 'var(--accent-green)' : 'var(--accent-red)';
+    const season = seasonLabels[result];
+    judgementIcon.textContent = season || ((result === 'correct' || result === 'circle') ? '◯' : '×');
+    judgementIcon.style.color = season ? 'var(--ink)' : ((result === 'correct' || result === 'circle') ? 'var(--correct)' : 'var(--wrong)');
     judgementDisplay.classList.remove('hidden');
     el('winnerDisplay').classList.add('hidden');
     el('judgeButtons').classList.add('hidden');
+    el('seasonJudgeButtons').classList.add('hidden');
     el('openBtn').classList.add('hidden');
     el('nextBtn').classList.add('hidden');
     if (judgementTimeoutId) clearTimeout(judgementTimeoutId);
@@ -355,7 +405,7 @@ function showJudgement(result) {
         judgementTimeoutId = null;
         judgementDisplay.classList.add('hidden');
         render(room);
-    }, result === 'correct' ? 2000 : 1500);
+    }, result === 'correct' || season ? 2000 : 1500);
 }
 
 function renderPlayers(players) {
@@ -372,7 +422,7 @@ function renderPlayers(players) {
         const offline = player.connectionStatus === 'offline';
         return `
             <div class="player-item ${locked ? 'locked' : ''} ${offline ? 'offline' : ''}">
-                <span class="player-name">${escapeHtml(player.displayName)}${locked ? ' 🚫' : ''}</span>
+                <span class="player-name">${escapeHtml(player.displayName)}${locked ? '<span class="rest-label">お休み</span>' : ''}</span>
                 <span class="player-meta">
                     <span class="network-pill ${networkClass(player)}">${networkLabel(player)}</span>
                     <span class="player-score">${scoreOf(player)}pt</span>
@@ -393,7 +443,7 @@ function renderTeamGroups(players, teams) {
         members.forEach(player => assigned.add(player.playerToken));
         return `
             <details class="team-group" open>
-                <summary class="team-summary" style="--team-color: ${team.color || 'var(--accent-cyan)'};">
+                <summary class="team-summary" style="--team-color: ${team.color || 'var(--sun)'};">
                     <span class="team-name">${escapeHtml(team.teamName || 'チーム')}</span>
                     <span class="team-meta">${members.length}人</span>
                     <span class="team-score">${team.score || 0}pt</span>
@@ -416,7 +466,7 @@ function renderTeamGroups(players, teams) {
     if (unassigned.length) {
         groups.push(`
             <details class="team-group">
-                <summary class="team-summary" style="--team-color: var(--accent-red);">
+                <summary class="team-summary" style="--team-color: var(--white);">
                     <span class="team-name">未所属</span>
                     <span class="team-meta">${unassigned.length}人</span>
                     <span class="team-score">-</span>
@@ -441,8 +491,8 @@ function renderTeamGroups(players, teams) {
 function renderFinalRanking(players) {
     const sorted = [...players].sort((a, b) => scoreOf(b) - scoreOf(a));
     el('hostIndividualRankingList').innerHTML = sorted.length ? sorted.map((player, index) => `
-        <li class="ranking-item ${index === 0 ? 'highlight' : ''}" style="margin-bottom: 8px;">
-            <span class="ranking-rank">${index + 1}.</span>
+        <li class="ranking-item ${index === 0 ? 'highlight' : ''}">
+            <span class="ranking-rank">${index + 1}</span>
             <span class="ranking-name">${escapeHtml(player.displayName)}</span>
             <span class="ranking-score">${scoreOf(player)}pt</span>
         </li>
@@ -465,9 +515,9 @@ function renderTeamRankingList(listEl, teams, players, rules) {
         const members = (team.members || []).map(token => playersByToken[token]).filter(Boolean);
         const memberList = members.map(player => `<span class="team-member-chip">${escapeHtml(player.displayName)} ${scoreOf(player)}pt</span>`).join('');
         return `
-            <li class="ranking-item" style="margin-bottom: 10px;">
-                <div class="team-ranking-header" style="--team-color: ${team.color || 'var(--accent-cyan)'};">
-                    <span class="ranking-rank">${index + 1}.</span>
+            <li class="ranking-item team-ranking-item">
+                <div class="team-ranking-header" style="--team-color: ${team.color || 'var(--sun)'};">
+                    <span class="ranking-rank">${index + 1}</span>
                     <span class="team-name">${escapeHtml(team.teamName || 'チーム')}</span>
                     <span class="team-score">${team.score || 0}pt</span>
                 </div>

@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>🎯 早押しクイズ - プレイヤー</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <title>早押しクイズ - プレイヤー</title>
+    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="icon" href="img/lets-mark.png">
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
@@ -32,15 +33,14 @@
         }
 
         .my-name {
-            font-weight: 700;
+            font-weight: 900;
             font-size: 1.2rem;
         }
 
         .my-score {
             font-family: var(--font-display);
             font-size: 1.5rem;
-            font-weight: 800;
-            color: var(--accent-cyan);
+            font-weight: 900;
         }
 
         .buzzer-area {
@@ -54,31 +54,39 @@
 
         .status-text {
             font-size: 1.3rem;
-            font-weight: 600;
+            font-weight: 800;
+            line-height: 1.4;
             margin-bottom: 24px;
+            padding: 6px 18px;
             text-align: center;
             min-height: 40px;
+            border: var(--stroke-bold) solid transparent;
+            border-radius: var(--radius-full);
         }
 
         .status-waiting {
-            color: var(--text-secondary);
+            color: var(--ink-muted);
         }
 
         .status-open {
-            color: var(--accent-cyan);
-            animation: blink 0.5s ease infinite;
+            background: var(--sun);
+            border-color: var(--ink);
+            animation: blink 0.8s ease infinite;
         }
 
         .status-pressed {
-            color: var(--accent-yellow);
+            color: var(--ink);
         }
 
         .status-winner {
-            color: var(--accent-green);
+            background: var(--lets-red);
+            border-color: var(--ink);
+            color: var(--white);
         }
 
         .status-locked {
-            color: var(--accent-red);
+            background: var(--white);
+            border-color: var(--ink);
         }
 
         .bottom-section {
@@ -86,8 +94,10 @@
         }
 
         .ranking-card {
-            background: var(--bg-card);
-            border-radius: var(--radius-lg);
+            background: var(--white);
+            border: var(--stroke-bold) solid var(--ink);
+            border-radius: var(--radius-card);
+            box-shadow: var(--pop-shadow);
             padding: 16px;
         }
 
@@ -99,10 +109,11 @@
         }
 
         .round-badge {
-            background: var(--accent-purple);
-            padding: 4px 12px;
+            background: var(--sun);
+            border: var(--stroke-thin) solid var(--ink);
+            padding: 3px 12px;
             border-radius: var(--radius-full);
-            font-weight: 600;
+            font-weight: 800;
         }
 
         .join-screen {
@@ -124,7 +135,6 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.9);
             display: none;
             align-items: center;
             justify-content: center;
@@ -153,13 +163,15 @@
         }
 
         .result-icon {
-            font-size: 8rem;
+            font-size: clamp(11rem, 50vw, 18rem);
+            font-weight: 900;
+            line-height: 1;
             margin-bottom: 16px;
         }
 
         .result-text {
-            font-size: 2rem;
-            font-weight: 700;
+            font-size: 3rem;
+            font-weight: 900;
         }
 
         .support-vote-panel {
@@ -167,9 +179,10 @@
             margin: 0 auto 20px;
             padding: 16px;
             text-align: center;
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
+            background: var(--white);
+            border: var(--stroke-bold) solid var(--ink);
+            border-radius: var(--radius-card);
+            box-shadow: var(--pop-shadow);
         }
 
         .support-vote-buttons {
@@ -182,18 +195,32 @@
         .true-false-answer-buttons {
             display: flex;
             justify-content: center;
+            flex-wrap: wrap;
             gap: 18px;
             margin-top: 14px;
         }
 
         .true-false-answer-btn {
-            width: 96px;
-            height: 96px;
+            width: 116px;
+            height: 116px;
+            padding: 0;
             border-radius: 50%;
-            font-size: 3rem;
+            font-size: 4rem;
+            font-weight: 900;
+            line-height: 1;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+        }
+
+        .true-false-answer-btn[data-season-answer] {
+            width: 88px;
+            height: 88px;
+            font-size: 2.2rem;
+        }
+
+        .true-false-answer-btn[data-season-answer="newYear"] {
+            font-size: 1.7rem;
         }
 
         /* 終了画面用スタイル */
@@ -216,13 +243,14 @@
     <!-- 参加画面 -->
     <div id="joinScreen" class="join-screen">
         <div class="card join-card text-center">
-            <h1>🎮 参加</h1>
+            <img class="join-character" src="img/girl-abacus.png" alt="">
+            <h1><span class="hl">参加</span></h1>
 
             <div id="roomCodeSection">
                 <p class="text-secondary mb-md">ルームコードを入力してください</p>
                 <div class="input-group">
                     <input type="text" class="input" id="roomCodeInput" placeholder="ROOM-CODE" maxlength="6"
-                        style="text-align: center; font-size: 1.5rem; letter-spacing: 8px; text-transform: uppercase;">
+                        style="text-align: center; font-size: 1.5rem; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase;">
                 </div>
                 <button class="btn btn-primary" id="checkRoomBtn">ルームを確認</button>
             </div>
@@ -232,9 +260,10 @@
                 <div id="reconnectHint" class="hidden mb-md"></div>
                 <div id="nameOptions" class="name-options"></div>
                 <button class="btn btn-secondary mt-md" id="shuffleNamesBtn">
-                    🔄 他の名前を見る
+                    他の名前を見る
                 </button>
             </div>
+            <img class="brand-logo" src="img/lets-horizontal.png" alt="塾Let's 積み重ねる学習塾">
         </div>
     </div>
 
@@ -249,7 +278,7 @@
             <div class="score-stack">
                 <!-- 問題数表示 -->
                 <span id="playerRoundNum"
-                    style="font-weight: bold; color: var(--accent-cyan); margin-right: 5px;">第1問</span>
+                    style="font-weight: 800; margin-right: 5px; white-space: nowrap;">第1問</span>
                 <div class="team-score-block hidden" id="teamScoreBlock">
                     <span class="team-name" id="myTeamName"></span>
                     <span class="team-score"><span id="teamScore">0</span>pt</span>
@@ -262,7 +291,7 @@
 
         <div class="buzzer-area">
             <h2 class="hidden" id="finishText"
-                style="color: var(--accent-cyan); font-size: 2.5rem; margin-bottom: 20px;">お疲れ様でした！</h2>
+                style="font-size: 2.2rem; margin-bottom: 20px;">お疲れ様でした！</h2>
             <div class="status-text" id="statusText">接続中...</div>
             <button class="buzzer-btn" id="buzzerBtn" disabled>
                 <span id="buzzerText">PUSH!</span>
@@ -272,6 +301,11 @@
                 <div class="true-false-answer-buttons">
                     <button class="btn btn-success true-false-answer-btn" data-answer="circle">○</button>
                     <button class="btn btn-danger true-false-answer-btn" data-answer="cross">×</button>
+                    <button class="btn btn-primary true-false-answer-btn hidden" data-season-answer="spring">春</button>
+                    <button class="btn btn-primary true-false-answer-btn hidden" data-season-answer="summer">夏</button>
+                    <button class="btn btn-primary true-false-answer-btn hidden" data-season-answer="autumn">秋</button>
+                    <button class="btn btn-primary true-false-answer-btn hidden" data-season-answer="winter">冬</button>
+                    <button class="btn btn-primary true-false-answer-btn hidden" data-season-answer="newYear">新年</button>
                 </div>
                 <p id="trueFalseAnswerStatus" class="text-secondary" style="margin: 12px 0 0;"></p>
             </div>
@@ -288,7 +322,7 @@
         <div class="bottom-section">
             <div class="ranking-card">
                 <div class="ranking-header">
-                    <h3>🏆 ランキング</h3>
+                    <h3>ランキング</h3>
                     <span class="round-badge">第<span id="roundNumber">1</span>問</span>
                 </div>
                 <div class="ranking-columns">
@@ -312,7 +346,7 @@
     <!-- 結果オーバーレイ -->
     <div id="resultOverlay" class="result-overlay">
         <div class="result-content" id="resultContent">
-            <div class="result-icon" id="resultIcon">⭕</div>
+            <div class="result-icon" id="resultIcon">○</div>
             <div class="result-text" id="resultText">正解！</div>
         </div>
     </div>
@@ -337,6 +371,10 @@
             let currentRoomRules = {};
             let currentTrueFalseAnswers = {};
             let lastTrueFalseAnswer = null;
+            let currentSeasonAnswers = {};
+            let lastSeasonAnswer = null;
+            let startRefreshTimer = null;
+            let buzzInFlight = false;
 
             const joinScreen = document.getElementById('joinScreen');
             const mainScreen = document.getElementById('mainScreen');
@@ -560,6 +598,18 @@
                     }
                 });
             });
+            document.querySelectorAll('[data-season-answer]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    const result = await roomManager.submitSeasonAnswer(playerToken, button.dataset.seasonAnswer);
+                    if (result.success) {
+                        lastSeasonAnswer = button.dataset.seasonAnswer;
+                        document.getElementById('trueFalseAnswerStatus').textContent = `${button.textContent}で回答しました`;
+                        document.querySelectorAll('[data-season-answer]').forEach(answerButton => answerButton.disabled = true);
+                    } else {
+                        document.getElementById('trueFalseAnswerStatus').textContent = '回答を受け付けられませんでした';
+                    }
+                });
+            });
 
             function enterGame() {
                 joinScreen.classList.add('hidden');
@@ -584,21 +634,31 @@
                 });
 
                 // 早押しボタン
-                buzzerBtn.addEventListener('click', async () => {
+                const pressBuzzer = async event => {
+                    if (event.type === 'pointerdown' && (event.button !== 0 || !event.isPrimary)) return;
+                    if (event.type === 'click' && event.detail !== 0) return;
+                    const eventTime = event.timeStamp > 1e12 ? event.timeStamp - performance.timeOrigin : event.timeStamp;
+                    if (buzzInFlight || !roomManager.canSubmit()) return;
                     if (buzzerBtn.disabled) return;
                     if (playerState !== 'READY' || roomState !== 'OPEN') return;
-                    if (currentRoomRules.answerRule === 'trueFalse') return;
+                    if (currentRoomRules.answerRule === 'trueFalse' || currentRoomRules.answerRule === 'season') return;
 
+                    buzzInFlight = true;
                     buzzerBtn.classList.add('pressed');
                     playerState = 'PRESSED';
                     updateBuzzerState();
 
-                    const result = await roomManager.buzz(playerToken);
-                    if (result.success && result.isWinner) {
-                        buzzerBtn.classList.remove('pressed');
-                        buzzerBtn.classList.add('winner');
+                    try {
+                        const result = await roomManager.buzz(playerToken, eventTime);
+                        if (!result.success && roomManager.currentRoom) updateUI(roomManager.currentRoom);
+                    } catch (error) {
+                        if (roomManager.currentRoom) updateUI(roomManager.currentRoom);
+                    } finally {
+                        buzzInFlight = false;
                     }
-                });
+                };
+                buzzerBtn.addEventListener('pointerdown', pressBuzzer);
+                buzzerBtn.addEventListener('click', pressBuzzer);
             }
 
             function updateUI(room) {
@@ -611,12 +671,20 @@
                 const teamMode = room.rules && room.rules.teamMode;
                 currentRoomRules = room.rules || {};
                 currentTrueFalseAnswers = room.trueFalseAnswers || {};
+                currentSeasonAnswers = room.seasonAnswers || {};
                 if (currentTrueFalseAnswers[playerToken]?.answer) {
                     lastTrueFalseAnswer = currentTrueFalseAnswers[playerToken].answer;
+                }
+                if (currentSeasonAnswers[playerToken]?.answer) {
+                    lastSeasonAnswer = currentSeasonAnswers[playerToken].answer;
                 }
                 if (prevRoomState === 'OPEN' && roomState === 'WAITING' && (room.lastJudgement === 'circle' || room.lastJudgement === 'cross')) {
                     showResult(lastTrueFalseAnswer === room.lastJudgement);
                     lastTrueFalseAnswer = null;
+                }
+                if (prevRoomState === 'OPEN' && roomState === 'WAITING' && ['spring', 'summer', 'autumn', 'winter', 'newYear'].includes(room.lastJudgement)) {
+                    showResult(lastSeasonAnswer === room.lastJudgement);
+                    lastSeasonAnswer = null;
                 }
 
                 if (me) {
@@ -653,15 +721,12 @@
                     document.getElementById('teamScore').textContent = myTeamScore;
                     if (myTeamName) {
                         myTeamName.textContent = team.teamName || 'チーム';
-                        myTeamName.style.color = team.color || 'var(--accent-cyan)';
+                        myTeamName.style.setProperty('--team-color', team.color || 'var(--sun)');
                     }
                     if (myTeamBadge) {
                         myTeamBadge.textContent = team.teamName || 'チーム';
-                        myTeamBadge.style.background = team.color || 'var(--accent-cyan)';
+                        myTeamBadge.style.setProperty('--team-color', team.color || 'var(--sun)');
                         myTeamBadge.classList.remove('hidden');
-                    }
-                    if (teamScoreBlock) {
-                        teamScoreBlock.style.border = `1px solid ${team.color || 'var(--accent-cyan)'}`;
                     }
                     if (teamScoreBlock) teamScoreBlock.classList.remove('hidden');
                     if (individualScoreBlock) individualScoreBlock.classList.remove('hidden');
@@ -735,16 +800,37 @@
                 const statusText = document.getElementById('statusText');
                 const buzzerText = document.getElementById('buzzerText');
                 const trueFalseMode = currentRoomRules.answerRule === 'trueFalse';
+                const seasonMode = currentRoomRules.answerRule === 'season';
                 const myTrueFalseAnswer = currentTrueFalseAnswers[playerToken]?.answer;
+                const mySeasonAnswer = currentSeasonAnswers[playerToken]?.answer;
 
                 statusText.className = 'status-text';
-                trueFalseAnswerPanel.classList.toggle('hidden', !(trueFalseMode && roomState === 'OPEN' && playerState !== 'LOCKED_PENALTY_THIS' && playerState !== 'LOCKED_PENALTY_NEXT'));
-                buzzerBtn.classList.toggle('hidden', trueFalseMode || roomState === 'FINISHED');
+                clearTimeout(startRefreshTimer);
+                const untilOpen = (roomManager.currentRoom?.openTimestamp || 0) - roomManager.serverNow();
+                if (!roomManager.canSubmit() || (roomState === 'OPEN' && untilOpen > 0)) {
+                    buzzerBtn.disabled = true;
+                    trueFalseAnswerPanel.classList.add('hidden');
+                    supportVotePanel.classList.add('hidden');
+                    statusText.textContent = !roomManager.connected ? '再接続中…' : !roomManager.clockReady ? '時刻を同期中…' : '開始準備中…';
+                    if (roomManager.canSubmit() && untilOpen > 0) startRefreshTimer = setTimeout(updateBuzzerState, Math.min(1000, untilOpen + 5));
+                    return;
+                }
+                trueFalseAnswerPanel.classList.toggle('hidden', !((trueFalseMode || seasonMode) && roomState === 'OPEN' && playerState !== 'LOCKED_PENALTY_THIS' && playerState !== 'LOCKED_PENALTY_NEXT'));
+                buzzerBtn.classList.toggle('hidden', (trueFalseMode || seasonMode) || roomState === 'FINISHED');
+                document.querySelectorAll('[data-answer]').forEach(button => button.classList.toggle('hidden', seasonMode));
+                document.querySelectorAll('[data-season-answer]').forEach(button => button.classList.toggle('hidden', !seasonMode));
+                const choiceButtons = document.querySelectorAll(seasonMode ? '[data-season-answer]' : '[data-answer]');
+                if (seasonMode && roomState === 'OPEN') {
+                    document.getElementById('trueFalseAnswerStatus').textContent = mySeasonAnswer
+                        ? `${({ spring: '春', summer: '夏', autumn: '秋', winter: '冬', newYear: '新年' })[mySeasonAnswer]}で回答しました`
+                        : 'ホストの判定を待ちます';
+                    choiceButtons.forEach(button => { button.disabled = Boolean(mySeasonAnswer) || playerState !== 'READY'; });
+                }
                 if (trueFalseMode && roomState === 'OPEN') {
                     document.getElementById('trueFalseAnswerStatus').textContent = myTrueFalseAnswer
                         ? `${myTrueFalseAnswer === 'circle' ? '○' : '×'}で回答しました`
                         : 'ホストの判定を待ちます';
-                    document.querySelectorAll('[data-answer]').forEach(button => {
+                    choiceButtons.forEach(button => {
                         button.disabled = Boolean(myTrueFalseAnswer) || playerState !== 'READY';
                     });
                 }
@@ -757,7 +843,16 @@
                         buzzerText.textContent = 'WAIT';
                         break;
                     case 'OPEN':
-                        if (trueFalseMode && playerState === 'READY') {
+                        if (seasonMode && playerState === 'READY') {
+                            statusText.textContent = '春・夏・秋・冬・新年から選んでください';
+                            statusText.classList.add('status-open');
+                            buzzerBtn.disabled = true;
+                            buzzerText.textContent = 'WAIT';
+                        } else if (seasonMode) {
+                            statusText.textContent = mySeasonAnswer ? '回答済みです' : '回答できません';
+                            statusText.classList.add('status-pressed');
+                            buzzerBtn.disabled = true;
+                        } else if (trueFalseMode && playerState === 'READY') {
                             statusText.textContent = '○か×を選んでください';
                             statusText.classList.add('status-open');
                             buzzerBtn.disabled = true;
@@ -767,7 +862,7 @@
                             statusText.classList.add('status-pressed');
                             buzzerBtn.disabled = true;
                         } else if (playerState === 'READY') {
-                            statusText.textContent = '🔥 早押しスタート！';
+                            statusText.textContent = '早押しスタート！';
                             statusText.classList.add('status-open');
                             buzzerBtn.disabled = false;
                             buzzerText.textContent = 'PUSH!';
@@ -775,7 +870,7 @@
                             statusText.textContent = 'ペナルティ中...';
                             statusText.classList.add('status-locked');
                             buzzerBtn.disabled = true;
-                            buzzerText.textContent = '🚫';
+                            buzzerText.textContent = 'お休み';
                         } else {
                             statusText.textContent = '押しました！';
                             statusText.classList.add('status-pressed');
@@ -784,7 +879,7 @@
                         break;
                     case 'LOCKED':
                         if (wasWinner) {
-                            statusText.textContent = '🎉 先着！判定を待っています...';
+                            statusText.textContent = '先着！判定を待っています...';
                             statusText.classList.add('status-winner');
                         } else {
                             statusText.textContent = '他の人が先着しました';
@@ -850,7 +945,7 @@
                             return `<span class="team-member-chip">${escapeHtml(p.displayName)} ${score}pt</span>`;
                         }).join('');
                         const teamName = escapeHtml(team.teamName || 'チーム');
-                        const teamColor = team.color || 'var(--accent-cyan)';
+                        const teamColor = team.color || 'var(--sun)';
                         return `
                             <li class="ranking-item team-ranking-item">
                                 <div class="team-ranking-header" style="--team-color: ${teamColor};">
@@ -876,17 +971,16 @@
                 const text = document.getElementById('resultText');
 
                 if (isCorrect) {
-                    icon.textContent = '⭕';
-                    icon.style.color = 'var(--accent-green)';
+                    icon.textContent = '○';
+                    icon.style.color = 'var(--correct)';
                     text.textContent = '正解！';
-                    text.style.color = 'var(--accent-green)';
                 } else {
-                    icon.textContent = '❌';
-                    icon.style.color = 'var(--accent-red)';
+                    icon.textContent = '×';
+                    icon.style.color = 'var(--wrong)';
                     text.textContent = '不正解...';
-                    text.style.color = 'var(--accent-red)';
                 }
 
+                overlay.classList.toggle('is-wrong', !isCorrect);
                 overlay.classList.add('active');
                 setTimeout(() => overlay.classList.remove('active'), 1500);
             }
@@ -915,7 +1009,7 @@
             vEl.style.position = 'fixed';
             vEl.style.bottom = '10px';
             vEl.style.right = '10px';
-            vEl.style.color = 'rgba(255,255,255,0.3)';
+            vEl.style.color = 'var(--ink-muted)';
             vEl.style.fontSize = '0.8rem';
             vEl.textContent = window.APP_VERSION || 'v1.7.0';
             document.body.appendChild(vEl);

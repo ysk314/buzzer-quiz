@@ -112,68 +112,93 @@ io.on('connection', socket => {
 
     socket.on('clockSync', ({ roomCode, token, rtt, offset }, callback) => {
         if (joinedRoom !== roomCode || playerToken !== token) return callback({ success: false });
+        if (roomManager.getPlayer(roomCode, token)?.socketId !== socket.id) return callback({ success: false });
         roomManager.recordClockSync(roomCode, token, { rtt, offset });
         callback({ success: true });
     });
 
-    socket.on('openBuzz', ({ roomCode, clearPenalties = true }, callback) => {
+    socket.on('openBuzz', ({ roomCode, clearPenalties = true, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.openBuzz(roomCode, clearPenalties) });
         emitRoom(roomCode);
     });
 
-    socket.on('buzz', ({ roomCode, token, clientPressedAt }, callback) => {
+    socket.on('buzz', ({ roomCode, token, clientPressedAt, openId }, callback) => {
         if (joinedRoom !== roomCode || playerToken !== token) return callback({ success: false });
-        const result = gameLogic.queueBuzz(roomCode, token, clientPressedAt);
+        if (roomManager.getPlayer(roomCode, token)?.socketId !== socket.id) return callback({ success: false });
+        const result = gameLogic.queueBuzz(roomCode, token, clientPressedAt, openId);
         callback(result);
         if (result.shouldSchedule) {
             const room = roomManager.getRoom(roomCode);
             room.buzzTimer = setTimeout(() => {
+                if (room.openId !== openId) return;
                 room.buzzTimer = null;
-                gameLogic.finalizeBuzz(roomCode);
+                gameLogic.finalizeBuzz(roomCode, openId);
                 emitRoom(roomCode);
-            }, gameLogic.FAIRNESS_WINDOW_MS);
+            }, gameLogic.collectionWindow(roomCode));
         }
         emitRoom(roomCode);
     });
 
-    socket.on('trueFalseAnswer', ({ roomCode, token, answer }, callback) => {
+    socket.on('trueFalseAnswer', ({ roomCode, token, answer, openId }, callback) => {
         if (joinedRoom !== roomCode || playerToken !== token) return callback({ success: false });
-        callback(gameLogic.submitTrueFalseAnswer(roomCode, token, answer));
+        if (roomManager.getPlayer(roomCode, token)?.socketId !== socket.id) return callback({ success: false });
+        callback(gameLogic.submitTrueFalseAnswer(roomCode, token, answer, openId));
         emitRoom(roomCode);
     });
 
-    socket.on('supportVote', ({ roomCode, token, choice }, callback) => {
+    socket.on('seasonAnswer', ({ roomCode, token, answer, openId }, callback) => {
         if (joinedRoom !== roomCode || playerToken !== token) return callback({ success: false });
-        callback({ success: gameLogic.castSupportVote(roomCode, token, choice) });
+        if (roomManager.getPlayer(roomCode, token)?.socketId !== socket.id) return callback({ success: false });
+        callback(gameLogic.submitSeasonAnswer(roomCode, token, answer, openId));
         emitRoom(roomCode);
     });
 
-    socket.on('judge', ({ roomCode, result }, callback) => {
+    socket.on('supportVote', ({ roomCode, token, choice, openId }, callback) => {
+        if (joinedRoom !== roomCode || playerToken !== token) return callback({ success: false });
+        if (roomManager.getPlayer(roomCode, token)?.socketId !== socket.id) return callback({ success: false });
+        callback({ success: gameLogic.castSupportVote(roomCode, token, choice, openId) });
+        emitRoom(roomCode);
+    });
+
+    socket.on('judge', ({ roomCode, result, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.judge(roomCode, result) });
         emitRoom(roomCode);
     });
 
-    socket.on('judgeTrueFalse', ({ roomCode, correctAnswer }, callback) => {
+    socket.on('judgeTrueFalse', ({ roomCode, correctAnswer, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.judgeTrueFalse(roomCode, correctAnswer) });
         emitRoom(roomCode);
     });
 
-    socket.on('nextRound', ({ roomCode }, callback) => {
+    socket.on('judgeSeason', ({ roomCode, correctAnswer, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
+        if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
+        callback({ success: gameLogic.judgeSeason(roomCode, correctAnswer) });
+        emitRoom(roomCode);
+    });
+
+    socket.on('nextRound', ({ roomCode, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.nextRound(roomCode) });
         emitRoom(roomCode);
     });
 
-    socket.on('undo', ({ roomCode }, callback) => {
+    socket.on('undo', ({ roomCode, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.undo(roomCode) });
         emitRoom(roomCode);
     });
 
-    socket.on('finishGame', ({ roomCode }, callback) => {
+    socket.on('finishGame', ({ roomCode, openId }, callback) => {
+        if (roomManager.getRoom(roomCode)?.openId !== openId) return callback({ success: false });
         if (!host || joinedRoom !== roomCode || !roomManager.isHost(roomCode, socket.id)) return callback({ success: false });
         callback({ success: gameLogic.finishGame(roomCode) });
         emitRoom(roomCode);

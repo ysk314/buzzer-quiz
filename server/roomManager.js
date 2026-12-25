@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const rooms = new Map();
 
 const DEFAULT_RULES = {
+    tieWindowMs: 20,
     answerRule: 'classic',
     correctPoints: 1,
     wrongPoints: 0,
@@ -46,6 +47,7 @@ function createRoom() {
         rules: { ...DEFAULT_RULES },
         roundNumber: 1,
         roomState: 'WAITING',
+        openId: crypto.randomUUID(),
         openTimestamp: null,
         lastJudgement: null,
         winner: null,
@@ -53,6 +55,7 @@ function createRoom() {
         buzzTimer: null,
         supportVotes: {},
         trueFalseAnswers: {},
+        seasonAnswers: {},
         teams: {},
         players: new Map(),
         history: [],
@@ -86,6 +89,7 @@ function joinPlayer(roomCode, playerToken, displayName, socketId) {
     if (player) {
         player.socketId = socketId;
         player.connectionStatus = 'online';
+        resetClock(player);
         return player;
     }
 
@@ -116,7 +120,14 @@ function rejoinPlayer(roomCode, playerToken, socketId) {
     if (!player) return null;
     player.socketId = socketId;
     player.connectionStatus = 'online';
+    resetClock(player);
     return player;
+}
+
+function resetClock(player) {
+    player.rttSamples = [];
+    player.clockOffsetSamples = [];
+    player.lastClockSyncAt = null;
 }
 
 function disconnectPlayer(roomCode, socketId) {
@@ -155,6 +166,8 @@ function recordRtt(roomCode, token, rtt) {
 function recordClockSync(roomCode, token, { rtt, offset }) {
     const player = getPlayer(roomCode, token);
     if (!player) return;
+    if (!Number.isFinite(rtt) || rtt < 0 || rtt > 5000 || !Number.isFinite(offset) || Math.abs(offset) >= 10_000_000_000_000) return;
+    if (player.lastClockSyncAt && Date.now() - player.lastClockSyncAt > 15000) resetClock(player);
     if (Number.isFinite(rtt) && rtt >= 0 && rtt <= 5000) {
         player.rttSamples.push(rtt);
         if (player.rttSamples.length > 12) player.rttSamples.shift();
@@ -162,6 +175,7 @@ function recordClockSync(roomCode, token, { rtt, offset }) {
     if (Number.isFinite(offset) && Math.abs(offset) < 10_000_000_000_000) {
         player.clockOffsetSamples.push(offset);
         if (player.clockOffsetSamples.length > 12) player.clockOffsetSamples.shift();
+        player.lastClockSyncAt = Date.now();
     }
 }
 
@@ -176,6 +190,7 @@ function bestRtt(player) {
 }
 
 function clockOffset(player) {
+    if (player.clockOffsetSamples.length < 3 || !player.lastClockSyncAt || Date.now() - player.lastClockSyncAt > 15000) return null;
     const samples = [...(player.clockOffsetSamples || [])].sort((a, b) => a - b);
     return samples.length ? samples[Math.floor(samples.length / 2)] : null;
 }
@@ -211,6 +226,7 @@ function serialize(room) {
     return {
         roomCode: room.roomCode,
         roundNumber: room.roundNumber,
+        openId: room.openId,
         roomState: room.roomState,
         serverTime: Date.now(),
         openTimestamp: room.openTimestamp,
@@ -219,6 +235,7 @@ function serialize(room) {
         rules: room.rules,
         supportVotes: room.supportVotes,
         trueFalseAnswers: room.trueFalseAnswers || {},
+        seasonAnswers: room.seasonAnswers || {},
         teams: room.teams || {},
         pending: room.pendingBuzzes.length > 0,
         canUndo: room.history.length > 0,

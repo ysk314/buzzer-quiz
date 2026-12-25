@@ -94,7 +94,8 @@ const DEFAULT_RULES = {
     wrongAction: 'reopen',
     answerRule: 'classic',
     teamMode: false,
-    numTeams: 2
+    numTeams: 2,
+    tieWindowMs: 20
 };
 
 const TEAM_NAMES = [
@@ -151,6 +152,49 @@ class RoomManager {
         this.roomCode = null;
         this.roomRef = null;
         this.listeners = [];
+        this.connected = false;
+        this.clockReady = false;
+        this.isHost = false;
+        this.currentRoom = null;
+        this.finalizeTimer = null;
+        this.clockAnchor = null;
+        this.connectionGeneration = 0;
+        database.ref('.info/connected').on('value', snapshot => {
+            this.connected = snapshot.val() === true;
+            this.connectionGeneration += 1;
+            this.clockReady = false;
+            if (this.connected) database.ref('.info/serverTimeOffset').once('value').then(offset => {
+                if (this.connected) this.setClockOffset(offset.val());
+            });
+            if (this.currentRoom) this.notifyRoom?.(this.currentRoom);
+        });
+        database.ref('.info/serverTimeOffset').on('value', snapshot => {
+            if (this.connected) this.setClockOffset(snapshot.val());
+        });
+    }
+
+    setClockOffset(offset) {
+        if (!Number.isFinite(offset)) return;
+        this.clockAnchor = { time: Date.now() + offset, perf: performance.now() };
+        this.clockReady = true;
+        if (this.currentRoom) this.notifyRoom?.(this.currentRoom);
+        this.scheduleFinalize(this.currentRoom);
+    }
+
+    serverNow(eventTime = performance.now()) {
+        if (!this.clockAnchor) return NaN;
+        return this.clockAnchor.time + eventTime - this.clockAnchor.perf;
+    }
+
+    newOpenId() { return crypto.randomUUID(); }
+
+    collectionWindow(room) {
+        const delays = Object.values(room?.players || {}).map(p => Number(p.timingDelayMs) || 0);
+        return Math.max(350, Math.min(1000, Math.ceil(Math.max(0, ...delays) * 2 + 50)));
+    }
+
+    canSubmit(openId = this.currentRoom?.openId) {
+        return this.connected && this.clockReady && Boolean(openId);
     }
 
     // ルーム作成
@@ -176,6 +220,7 @@ class RoomManager {
             openTimestamp: null,
             winner: null,
             trueFalseAnswers: {},
+            seasonAnswers: {},
             players: {},
             teams: {},
             createdAt: firebase.database.ServerValue.TIMESTAMP
@@ -203,7 +248,8 @@ class RoomManager {
     // ホスト認証
     async verifyPin(roomCode, pin) {
         const snapshot = await database.ref(`rooms/${roomCode}/hostPin`).once('value');
-        return snapshot.val() === pin;
+        this.isHost = snapshot.val() === pin;
+        return this.isHost;
     }
 
     // プレイヤー追加
@@ -304,46 +350,34 @@ class RoomManager {
 
     // ルーム状態監視
     onRoomUpdate(callback) {
+        this.notifyRoom = callback;
         const listener = this.roomRef.on('value', (snapshot) => {
-            callback(snapshot.val());
+            const room = snapshot.val();
+            this.currentRoom = room;
+            callback(room);
+            this.scheduleFinalize(room);
         });
         this.listeners.push({ ref: this.roomRef, event: 'value', listener });
     }
 
     // 早押し解放
     async openBuzz(forceClearPenalty = true) {
-        await this.roomRef.update({
-            roomState: 'OPEN',
-            canAdvance: false,
-            openTimestamp: firebase.database.ServerValue.TIMESTAMP,
-            winner: null,
-            buzzQueue: null,
-            supportVotes: null,
-            trueFalseAnswers: null
-        });
-
-        const playersSnapshot = await this.roomRef.child('players').once('value');
-        const players = playersSnapshot.val() || {};
-        const updates = {};
-
-        for (const token in players) {
-            const p = players[token];
-            if (forceClearPenalty) {
-                // 全員解除 / 手動ボタン
-                updates[`players/${token}/playerState`] = 'READY';
-                updates[`players/${token}/penaltyNextRound`] = null;
-            } else {
-                // ペナルティ維持 / 自動再開などの場合
-                // LOCKED_PENALTY_THIS 以外の、回答済み(PRESSED)や先着落ち(LOCKED_LOST)をREADYに戻す
-                if (p.playerState === 'PRESSED' || p.playerState === 'LOCKED_LOST') {
-                    updates[`players/${token}/playerState`] = 'READY';
-                }
+        if (!this.canSubmit('host')) return { success: false };
+        const expectedId = this.currentRoom?.openId;
+        const openId = this.newOpenId(), startsAt = this.serverNow() + 1000;
+        const result = await this.roomRef.transaction(room => {
+            if (!room || room.openId !== expectedId || room.roomState === 'FINISHED') return;
+            Object.assign(room, { roomState: 'OPEN', openId, openTimestamp: startsAt,
+                canAdvance: false, winner: null, buzzQueue: null, pendingSince: null,
+                supportVotes: null, trueFalseAnswers: null, seasonAnswers: null });
+            room.buzzWindowMs = this.collectionWindow(room);
+            for (const p of Object.values(room.players || {})) {
+                if (forceClearPenalty) { p.playerState = 'READY'; p.penaltyNextRound = false; }
+                else if (['PRESSED', 'LOCKED_LOST'].includes(p.playerState)) p.playerState = 'READY';
             }
-        }
-
-        if (Object.keys(updates).length > 0) {
-            await this.roomRef.update(updates);
-        }
+            return room;
+        });
+        return { success: result.committed };
     }
 
     // チーム作成（ホスト操作）
@@ -418,70 +452,86 @@ class RoomManager {
     }
 
     // 早押し
-    async buzz(playerToken) {
-        const roomSnapshot = await this.roomRef.once('value');
-        const room = roomSnapshot.val();
-
-        if (room.roomState !== 'OPEN') {
-            return { success: false, error: 'NOT_OPEN' };
-        }
-        if (room.rules?.answerRule === 'trueFalse') {
-            return { success: false, error: 'TRUE_FALSE_MODE' };
-        }
-
-        const player = room.players[playerToken];
-        if (!player || player.playerState !== 'READY') {
-            return { success: false, error: 'CANNOT_BUZZ' };
-        }
-
-        // トランザクションで先着判定
-        const result = await this.roomRef.transaction((data) => {
-            if (!data) return data;
-            if (data.roomState !== 'OPEN') return data;
-            if (data.winner) return data; // 既に先着者がいる
-
-            const reactionTime = Date.now() - data.openTimestamp;
-
-            data.roomState = 'LOCKED';
-            data.winner = {
-                playerToken,
-                displayName: player.displayName,
-                reactionTime
-            };
-            data.supportVotes = {};
-
-            // 押したプレイヤーをPRESSEDに
-            if (data.players[playerToken]) {
-                data.players[playerToken].playerState = 'PRESSED';
-            }
-
-            // 他のREADYプレイヤーをLOCKED_LOSTに
-            for (const t in data.players) {
-                if (t !== playerToken && data.players[t].playerState === 'READY') {
-                    data.players[t].playerState = 'LOCKED_LOST';
-                }
-            }
-
+    async buzz(playerToken, eventTime = performance.now()) {
+        const openId = this.currentRoom?.openId;
+        const generation = this.connectionGeneration;
+        const pressedAt = this.serverNow(eventTime);
+        if (!this.canSubmit(openId) || !Number.isFinite(pressedAt)) return { success: false, error: 'NOT_READY' };
+        const result = await this.roomRef.transaction(data => {
+            if (!this.connected || generation !== this.connectionGeneration || !data || data.openId !== openId || data.roomState !== 'OPEN' || data.winner) return;
+            if (['trueFalse', 'season'].includes(data.rules?.answerRule)) return;
+            const player = data.players?.[playerToken];
+            if (!player || player.playerState !== 'READY' || pressedAt < data.openTimestamp) return;
+            if (pressedAt > this.serverNow() + 80 || this.serverNow() - pressedAt > 1500) return;
+            if (Number.isFinite(data.pendingSince) && this.serverNow() > data.pendingSince + (data.buzzWindowMs || 350)) return;
+            data.buzzQueue ||= {};
+            if (data.buzzQueue[playerToken]) return;
+            data.buzzQueue[playerToken] = { pressedAt, receivedAt: firebase.database.ServerValue.TIMESTAMP };
+            data.pendingSince ||= firebase.database.ServerValue.TIMESTAMP;
+            player.playerState = 'PRESSED';
             return data;
-        });
+        }, undefined, false);
+        return { success: result.committed };
+    }
 
-        if (result.committed) {
-            const newRoom = result.snapshot.val();
-            const isWinner = newRoom.winner && newRoom.winner.playerToken === playerToken;
-            return { success: true, isWinner, winner: newRoom.winner };
-        }
+    scheduleFinalize(room) {
+        clearTimeout(this.finalizeTimer);
+        if (!this.connected || !this.clockReady || room?.roomState !== 'OPEN' || !Number.isFinite(room.pendingSince)) return;
+        const openId = room.openId;
+        this.finalizeTimer = setTimeout(() => {
+            this.finalizeBuzz(openId).catch(console.error);
+        }, Math.max(0, room.pendingSince + (room.buzzWindowMs || 350) - this.serverNow()) + (this.isHost ? 10 : 260));
+    }
 
-        return { success: false, error: 'TRANSACTION_FAILED' };
+    async finalizeBuzz(openId) {
+        if (!this.canSubmit(openId)) return;
+        // Keep the random draw stable across transaction retries.
+        const draw = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+        return this.roomRef.transaction(room => {
+            if (!this.connected || !room || room.openId !== openId || room.roomState !== 'OPEN' || room.winner) return;
+            const windowMs = room.buzzWindowMs || 350;
+            if (!Number.isFinite(room.pendingSince) || this.serverNow() < room.pendingSince + windowMs) return;
+            const candidates = Object.entries(room.buzzQueue || {}).filter(([token, q]) =>
+                room.players?.[token]?.playerState === 'PRESSED' && Number.isFinite(q.receivedAt) &&
+                Number.isFinite(q.pressedAt) && q.pressedAt >= room.openTimestamp &&
+                q.receivedAt <= room.pendingSince + windowMs && q.pressedAt <= q.receivedAt + 80 &&
+                q.receivedAt - q.pressedAt <= 1500
+            ).sort((a, b) => a[1].pressedAt - b[1].pressedAt || a[0].localeCompare(b[0]));
+            if (!candidates.length) {
+                for (const token of Object.keys(room.buzzQueue || {})) {
+                    if (room.players?.[token]?.playerState === 'PRESSED') room.players[token].playerState = 'READY';
+                }
+                room.buzzQueue = null; room.pendingSince = null;
+                return room;
+            }
+            const width = Math.max(0, Math.min(50, Number(room.rules?.tieWindowMs ?? 20) || 0));
+            const tied = candidates.filter(([, q]) => q.pressedAt - candidates[0][1].pressedAt <= width);
+            const [token, press] = tied[Math.floor(draw * tied.length)];
+            for (const [t, q] of candidates) room.players[t].timingDelayMs = Math.max(0, q.receivedAt - q.pressedAt);
+            room.winner = { playerToken: token, displayName: room.players[token].displayName,
+                reactionTime: Math.max(0, Math.round(press.pressedAt - room.openTimestamp)),
+                timingSource: 'client', tieWindowMs: width,
+                tieCandidates: tied.map(([t]) => ({ playerToken: t, displayName: room.players[t].displayName })) };
+            room.roomState = 'LOCKED'; room.supportVotes = null;
+            for (const [t, player] of Object.entries(room.players)) {
+                if (t !== token && ['READY', 'PRESSED'].includes(player.playerState)) player.playerState = 'LOCKED_LOST';
+            }
+            room.buzzQueue = null; room.pendingSince = null;
+            return room;
+        }, undefined, false);
     }
 
     async submitTrueFalseAnswer(playerToken, answer) {
+        const openId = this.currentRoom?.openId;
+        const generation = this.connectionGeneration;
+        if (!this.canSubmit(openId)) return { success: false, error: 'NOT_READY' };
         if (answer !== 'circle' && answer !== 'cross') {
             return { success: false, error: 'INVALID_ANSWER' };
         }
 
         const result = await this.roomRef.transaction((data) => {
             if (!data || data.roomState !== 'OPEN' || !data.players || !data.players[playerToken]) return;
-            if (data.rules?.answerRule !== 'trueFalse') return;
+            if (!this.connected || generation !== this.connectionGeneration || data.openId !== openId || this.serverNow() < data.openTimestamp || data.rules?.answerRule !== 'trueFalse') return;
             const player = data.players[playerToken];
             if (player.playerState !== 'READY') return;
             data.trueFalseAnswers = data.trueFalseAnswers || {};
@@ -499,15 +549,44 @@ class RoomManager {
             : { success: false, error: 'ANSWER_CLOSED_OR_ALREADY_ANSWERED' };
     }
 
+    async submitSeasonAnswer(playerToken, answer) {
+        const openId = this.currentRoom?.openId;
+        const generation = this.connectionGeneration;
+        if (!this.canSubmit(openId)) return { success: false, error: 'NOT_READY' };
+        if (!['spring', 'summer', 'autumn', 'winter', 'newYear'].includes(answer)) {
+            return { success: false, error: 'INVALID_ANSWER' };
+        }
+        const result = await this.roomRef.transaction((data) => {
+            if (!data || data.roomState !== 'OPEN' || !data.players || !data.players[playerToken]) return;
+            if (!this.connected || generation !== this.connectionGeneration || data.openId !== openId || this.serverNow() < data.openTimestamp || data.rules?.answerRule !== 'season') return;
+            const player = data.players[playerToken];
+            if (player.playerState !== 'READY') return;
+            data.seasonAnswers = data.seasonAnswers || {};
+            if (data.seasonAnswers[playerToken]) return;
+            data.seasonAnswers[playerToken] = {
+                answer,
+                answeredAt: firebase.database.ServerValue.TIMESTAMP
+            };
+            player.playerState = 'PRESSED';
+            return data;
+        });
+        return result.committed
+            ? { success: true }
+            : { success: false, error: 'ANSWER_CLOSED_OR_ALREADY_ANSWERED' };
+    }
+
     // 回答への支持投票（回答者自身は投票不可、1人1票）
     async castSupportVote(playerToken, choice) {
+        const openId = this.currentRoom?.openId;
+        const generation = this.connectionGeneration;
+        if (!this.canSubmit(openId)) return { success: false, error: 'NOT_READY' };
         if (choice !== 'support' && choice !== 'oppose') {
             return { success: false, error: 'INVALID_CHOICE' };
         }
 
         const result = await this.roomRef.transaction((data) => {
             if (!data || data.roomState !== 'LOCKED' || !data.winner || !data.players) return;
-            if (data.rules?.answerRule !== 'support') return;
+            if (!this.connected || generation !== this.connectionGeneration || data.openId !== openId || data.rules?.answerRule !== 'support') return;
             if (data.winner.playerToken === playerToken || !data.players[playerToken]) return;
             const playerState = data.players[playerToken].playerState;
             if (playerState === 'LOCKED_PENALTY_THIS' || playerState === 'LOCKED_PENALTY_NEXT') return;
@@ -524,12 +603,14 @@ class RoomManager {
 
     // 判定と支持投票の集計を同じトランザクションで確定する。
     async judge(result) {
+        const openId = this.currentRoom?.openId;
+        if (!this.canSubmit(openId)) return { success: false };
         if (result !== 'correct' && result !== 'wrong') {
             return { success: false, error: 'INVALID_RESULT' };
         }
 
         const transaction = await this.roomRef.transaction((room) => {
-            if (!room || room.roomState !== 'LOCKED' || !room.winner || !room.players) return;
+            if (!room || room.openId !== openId || room.roomState !== 'LOCKED' || !room.winner || !room.players) return;
 
             room.backup = JSON.parse(JSON.stringify({
                 players: room.players,
@@ -539,7 +620,8 @@ class RoomManager {
                 winner: room.winner,
                 canAdvance: room.canAdvance || false,
                 supportVotes: room.supportVotes || null,
-                trueFalseAnswers: room.trueFalseAnswers || null
+                trueFalseAnswers: room.trueFalseAnswers || null,
+                seasonAnswers: room.seasonAnswers || null
             }));
 
             const winnerToken = room.winner.playerToken;
@@ -601,6 +683,7 @@ class RoomManager {
 
             room.supportVotes = null;
             room.trueFalseAnswers = null;
+            room.seasonAnswers = null;
             return room;
         });
 
@@ -608,14 +691,28 @@ class RoomManager {
     }
 
     async judgeTrueFalse(correctAnswer) {
-        if (correctAnswer !== 'circle' && correctAnswer !== 'cross') {
+        return this.judgeSelection(correctAnswer, 'trueFalse');
+    }
+
+    async judgeSeason(correctAnswer) {
+        return this.judgeSelection(correctAnswer, 'season');
+    }
+
+    async judgeSelection(correctAnswer, answerRule) {
+        const openId = this.currentRoom?.openId;
+        if (!this.canSubmit(openId)) return { success: false };
+        const validAnswers = answerRule === 'season'
+            ? ['spring', 'summer', 'autumn', 'winter', 'newYear']
+            : ['circle', 'cross'];
+        if (!validAnswers.includes(correctAnswer)) {
             return { success: false, error: 'INVALID_ANSWER' };
         }
 
         const transaction = await this.roomRef.transaction((room) => {
-            if (!room || room.roomState !== 'OPEN' || !room.players) return;
+            if (!room || room.openId !== openId || room.roomState !== 'OPEN' || !room.players || this.serverNow() < room.openTimestamp) return;
             const rules = room.rules || DEFAULT_RULES;
-            if (rules.answerRule !== 'trueFalse') return;
+            if (rules.answerRule !== answerRule) return;
+            const answersKey = answerRule === 'season' ? 'seasonAnswers' : 'trueFalseAnswers';
 
             room.backup = JSON.parse(JSON.stringify({
                 players: room.players,
@@ -624,7 +721,8 @@ class RoomManager {
                 roundNumber: room.roundNumber,
                 winner: room.winner || null,
                 canAdvance: room.canAdvance || false,
-                trueFalseAnswers: room.trueFalseAnswers || null
+                trueFalseAnswers: room.trueFalseAnswers || null,
+                seasonAnswers: room.seasonAnswers || null
             }));
 
             const addPoints = (token, points) => {
@@ -654,7 +752,7 @@ class RoomManager {
 
             Object.entries(room.players).forEach(([token, player]) => {
                 if (player.playerState === 'LOCKED_PENALTY_THIS' || player.playerState === 'LOCKED_PENALTY_NEXT') return;
-                const answer = room.trueFalseAnswers?.[token]?.answer;
+                const answer = room[answersKey]?.[token]?.answer;
                 if (answer === correctAnswer) {
                     addPoints(token, rules.correctPoints);
                     player.playerState = 'READY';
@@ -677,135 +775,71 @@ class RoomManager {
             room.winner = null;
             room.supportVotes = null;
             room.trueFalseAnswers = null;
+            room.seasonAnswers = null;
             return room;
         });
 
         return transaction.committed ? { success: true } : { success: false, error: 'INVALID_STATE' };
     }
 
-    // 判定を戻す (Undo)
+    // Undo and next-question transitions rotate the acceptance ID atomically.
     async restoreBackup() {
-        const roomSnapshot = await this.roomRef.once('value');
-        const room = roomSnapshot.val();
-
-        if (!room.backup) {
-            return { success: false, error: 'NO_BACKUP' };
-        }
-
-        const updates = {
-            players: room.backup.players,
-            teams: room.backup.teams || null,
-            roomState: room.backup.roomState,
-            roundNumber: room.backup.roundNumber,
-            winner: room.backup.winner,
-            canAdvance: room.backup.canAdvance || false,
-            supportVotes: room.backup.supportVotes || null,
-            trueFalseAnswers: room.backup.trueFalseAnswers || null,
-            backup: null // 使用後は消去
-        };
-
-        // 判定（LOCKEDでwinnerあり）のUndoなら、強制的にOPEN（受付中）に戻す
-        if (room.backup.roomState === 'LOCKED' && room.backup.winner) {
-            updates.roomState = 'OPEN';
-            updates.winner = null;
-            updates.supportVotes = null;
-            // 回答中だった人の状態をREADYに戻す
-            const winnerToken = room.backup.winner.playerToken;
-            if (updates.players && updates.players[winnerToken]) {
-                // オブジェクトのディープコピーが必要な場合があるが、ここでは直接書き換え
-                updates.players[winnerToken].playerState = 'READY';
-                // ペナルティNextRoundも巻き戻す場合に備え既存のバックアップ値を尊重
-            }
-        }
-
-        await this.roomRef.update(updates);
-        return { success: true };
-    }
-
-    // 次のラウンド
-    async nextRound() {
-        const roomSnapshot = await this.roomRef.once('value');
-        const room = roomSnapshot.val();
-
-        // バックアップ（Undo用）- undefined値を除外
-        const backup = {
-            players: room.players,
-            teams: room.teams || null,
-            roomState: room.roomState,
-            roundNumber: room.roundNumber,
-            canAdvance: room.canAdvance || false
-        };
-
-        const updates = {
-            roundNumber: (room.roundNumber || 1) + 1,
-            roomState: 'OPEN', // 明示的にOPENに
-            canAdvance: false,
-            openTimestamp: firebase.database.ServerValue.TIMESTAMP,
-            winner: null,
-            trueFalseAnswers: null,
-            backup: backup
-        };
-
-        // プレイヤー状態の更新（ペナルティ処理）
-        for (const t in room.players) {
-            const player = room.players[t];
-            if (player.penaltyNextRound) {
-                // 次のラウンドで休み
-                updates[`players/${t}/playerState`] = 'LOCKED_PENALTY_THIS';
-                updates[`players/${t}/penaltyNextRound`] = false;
-            } else {
-                updates[`players/${t}/playerState`] = 'READY';
-            }
-        }
-
-        // Firebase に null/undefined を送信しないようにクリーンアップ
-        const cleanUpdates = {};
-        const traverse = (obj, prefix) => {
-            for (const key in obj) {
-                if (obj.hasOwnProperty(key)) {
-                    const value = obj[key];
-                    if (value === null || value === undefined) {
-                        // スキップ
-                    } else if (typeof value === 'object' && !Array.isArray(value)) {
-                        traverse(value, prefix ? `${prefix}/${key}` : key);
-                    } else {
-                        cleanUpdates[prefix ? `${prefix}/${key}` : key] = value;
-                    }
+        if (!this.canSubmit('host')) return { success: false };
+        const expectedId = this.currentRoom?.openId;
+        const openId = this.newOpenId(), startsAt = this.serverNow() + 1000;
+        const result = await this.roomRef.transaction(room => {
+            if (!room?.backup || room.openId !== expectedId) return;
+            const backup = room.backup;
+            Object.assign(room, {
+                players: backup.players, teams: backup.teams || null,
+                roomState: backup.roomState, roundNumber: backup.roundNumber,
+                winner: backup.winner || null, canAdvance: backup.canAdvance || false,
+                supportVotes: backup.supportVotes || null,
+                trueFalseAnswers: backup.trueFalseAnswers || null,
+                seasonAnswers: backup.seasonAnswers || null,
+                openId, openTimestamp: startsAt, buzzQueue: null, pendingSince: null,
+                lastJudgement: null, backup: null
+            });
+            room.buzzWindowMs = this.collectionWindow(room);
+            if (room.roomState === 'LOCKED' && room.winner) {
+                room.roomState = 'OPEN'; room.winner = null; room.supportVotes = null;
+                for (const player of Object.values(room.players || {})) {
+                    if (['PRESSED', 'LOCKED_LOST'].includes(player.playerState)) player.playerState = 'READY';
                 }
             }
-        };
+            return room;
+        }, undefined, false);
+        return { success: result.committed };
+    }
 
-        // backup オブジェクト用のクリーンアップ
-        const cleanBackup = {};
-        if (backup.players) cleanBackup.players = backup.players;
-        if (backup.teams) cleanBackup.teams = backup.teams;
-        if (backup.roomState) cleanBackup.roomState = backup.roomState;
-        if (backup.roundNumber) cleanBackup.roundNumber = backup.roundNumber;
-        if (backup.canAdvance !== undefined) cleanBackup.canAdvance = backup.canAdvance;
-
-        const finalUpdates = {
-            roundNumber: updates.roundNumber,
-            roomState: updates.roomState,
-            canAdvance: updates.canAdvance,
-            openTimestamp: updates.openTimestamp,
-            winner: null,
-            trueFalseAnswers: null,
-            backup: cleanBackup
-        };
-
-        // プレイヤー更新をマージ
-        for (const t in room.players) {
-            const player = room.players[t];
-            if (player.penaltyNextRound) {
-                finalUpdates[`players/${t}/playerState`] = 'LOCKED_PENALTY_THIS';
-                finalUpdates[`players/${t}/penaltyNextRound`] = false;
-            } else {
-                finalUpdates[`players/${t}/playerState`] = 'READY';
+    async nextRound() {
+        if (!this.canSubmit('host')) return { success: false };
+        const expectedId = this.currentRoom?.openId;
+        const openId = this.newOpenId(), startsAt = this.serverNow() + 1000;
+        const result = await this.roomRef.transaction(room => {
+            if (!room || room.openId !== expectedId || room.roomState === 'FINISHED') return;
+            room.backup = JSON.parse(JSON.stringify({
+                players: room.players || {}, teams: room.teams || null,
+                roomState: room.roomState, roundNumber: room.roundNumber,
+                winner: room.winner || null, canAdvance: room.canAdvance || false,
+                supportVotes: room.supportVotes || null,
+                trueFalseAnswers: room.trueFalseAnswers || null,
+                seasonAnswers: room.seasonAnswers || null
+            }));
+            Object.assign(room, {
+                roundNumber: (room.roundNumber || 1) + 1, roomState: 'OPEN',
+                canAdvance: false, openId, openTimestamp: startsAt, winner: null,
+                buzzQueue: null, pendingSince: null, supportVotes: null,
+                trueFalseAnswers: null, seasonAnswers: null, lastJudgement: null
+            });
+            for (const player of Object.values(room.players || {})) {
+                player.playerState = player.penaltyNextRound ? 'LOCKED_PENALTY_THIS' : 'READY';
+                player.penaltyNextRound = false;
             }
-        }
-
-        await this.roomRef.update(finalUpdates);
-        return { success: true, roundNumber: finalUpdates.roundNumber };
+            room.buzzWindowMs = this.collectionWindow(room);
+            return room;
+        }, undefined, false);
+        return { success: result.committed, roundNumber: result.snapshot?.val()?.roundNumber };
     }
 
     // ルール更新
@@ -819,12 +853,16 @@ class RoomManager {
             roomState: 'FINISHED',
             canAdvance: false,
             winner: null,
-            trueFalseAnswers: null
+            trueFalseAnswers: null,
+            seasonAnswers: null
         });
     }
 
     // クリーンアップ
     cleanup() {
+        clearTimeout(this.finalizeTimer);
+        this.currentRoom = null;
+        this.notifyRoom = null;
         this.listeners.forEach(({ ref, event, listener }) => {
             ref.off(event, listener);
         });
