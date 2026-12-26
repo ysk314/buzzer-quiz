@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>早押しクイズ - ホスト</title>
-    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="stylesheet" href="css/styles.css?v=lets2">
     <link rel="icon" href="img/lets-mark.png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Firebase SDK -->
@@ -912,7 +912,7 @@
                         playSound('end');
                     }
                     previousState = room.roomState;
-                    updatePlayerList(room.players || {});
+                    updatePlayerList(room.players || {}, room.teams || {}, room.rules || {});
                     return;
                 }
 
@@ -1460,15 +1460,6 @@
                 }
             });
 
-            // Version display
-            const vEl = document.createElement('div');
-            vEl.style.position = 'fixed';
-            vEl.style.bottom = '10px';
-            vEl.style.right = '10px';
-            vEl.style.color = 'var(--ink-muted)';
-            vEl.style.fontSize = '0.8rem';
-            vEl.textContent = window.APP_VERSION || 'v1.7.0';
-            document.body.appendChild(vEl);
         });
     </script>
 </body>

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>早押しクイズ - プレイヤー</title>
-    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="stylesheet" href="css/styles.css?v=lets2">
     <link rel="icon" href="img/lets-mark.png">
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -272,7 +272,7 @@
         <header class="player-header">
             <div class="player-info">
                 <span class="player-name" id="myDisplayName">Guest</span>
-                <span class="player-role">PLAYER</span>
+                <span class="player-role badge">PLAYER</span>
                 <span class="team-badge hidden" id="myTeamBadge"></span>
             </div>
             <div class="score-stack">
@@ -286,7 +286,7 @@
                 <div class="my-score" id="soloScoreBlock"><span id="myScore">0</span>pt</div>
                 <div class="individual-score hidden" id="individualScoreBlock">個人 <span id="myIndividualScore">0</span>pt</div>
             </div>
-            <button id="exitBtn" class="btn btn-small btn-secondary" style="margin-left: 8px;">退出</button>
+            <button id="exitBtn" class="btn btn-small btn-secondary">退出</button>
         </header>
 
         <div class="buzzer-area">
@@ -699,6 +699,10 @@
                         } else if (newScore < prevScore || (newScore === prevScore && room.roomState === 'OPEN')) {
                             showResult(false);
                         }
+                    } else if (wasWinner && prevRoomState === 'LOCKED' && !room.winner
+                        && ((roomState === 'LOCKED' && room.canAdvance) || (roomState === 'OPEN' && me.playerState === 'LOCKED_PENALTY_THIS'))) {
+                        // 不正解：WAITING を通らず、LOCKED のまま（または受付再開で）届く
+                        showResult(false);
                     }
 
                     prevScore = myScore;
@@ -791,6 +795,8 @@
                 const vote = (room.supportVotes || {})[playerToken];
                 supportYesBtn.disabled = Boolean(vote);
                 supportNoBtn.disabled = Boolean(vote);
+                supportYesBtn.classList.toggle('chosen', vote?.choice === 'support');
+                supportNoBtn.classList.toggle('chosen', Boolean(vote) && vote.choice !== 'support');
                 document.getElementById('supportVoteStatus').textContent = vote
                     ? (vote.choice === 'support' ? '○ 支持しました。判定を待っています。' : '× 支持しないを選びました。判定を待っています。')
                     : '正解なら○に+1pt。不正解なら○を選んだ人は当問ロックです。';
@@ -824,7 +830,10 @@
                     document.getElementById('trueFalseAnswerStatus').textContent = mySeasonAnswer
                         ? `${({ spring: '春', summer: '夏', autumn: '秋', winter: '冬', newYear: '新年' })[mySeasonAnswer]}で回答しました`
                         : 'ホストの判定を待ちます';
-                    choiceButtons.forEach(button => { button.disabled = Boolean(mySeasonAnswer) || playerState !== 'READY'; });
+                    choiceButtons.forEach(button => {
+                        button.disabled = Boolean(mySeasonAnswer) || playerState !== 'READY';
+                        button.classList.toggle('chosen', button.dataset.seasonAnswer === mySeasonAnswer);
+                    });
                 }
                 if (trueFalseMode && roomState === 'OPEN') {
                     document.getElementById('trueFalseAnswerStatus').textContent = myTrueFalseAnswer
@@ -832,6 +841,7 @@
                         : 'ホストの判定を待ちます';
                     choiceButtons.forEach(button => {
                         button.disabled = Boolean(myTrueFalseAnswer) || playerState !== 'READY';
+                        button.classList.toggle('chosen', button.dataset.answer === myTrueFalseAnswer);
                     });
                 }
 
@@ -1004,15 +1014,6 @@
                 }
             });
 
-            // Version display
-            const vEl = document.createElement('div');
-            vEl.style.position = 'fixed';
-            vEl.style.bottom = '10px';
-            vEl.style.right = '10px';
-            vEl.style.color = 'var(--ink-muted)';
-            vEl.style.fontSize = '0.8rem';
-            vEl.textContent = window.APP_VERSION || 'v1.7.0';
-            document.body.appendChild(vEl);
 
         });
     </script>

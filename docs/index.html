@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="description" content="教室で使える早押しクイズアプリ - リアルタイムで盛り上がろう！">
     <title>早押しクイズ｜塾レッツ</title>
-    <link rel="stylesheet" href="css/styles.css?v=lets1">
+    <link rel="stylesheet" href="css/styles.css?v=lets2">
     <link rel="icon" href="img/lets-mark.png">
     <style>
         .landing-container {
@@ -181,12 +181,8 @@
 
             // Version
             const vEl = document.createElement('div');
-            vEl.style.position = 'fixed';
-            vEl.style.bottom = '10px';
-            vEl.style.right = '10px';
-            vEl.style.color = 'var(--ink-muted)';
-            vEl.style.fontSize = '0.8rem';
-            vEl.textContent = window.APP_VERSION || 'v1.6.1';
+            vEl.className = 'app-version';
+            vEl.textContent = window.APP_VERSION || 'v1.7.0';
             document.body.appendChild(vEl);
         });
     </script>

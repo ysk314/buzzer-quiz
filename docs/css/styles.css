@@ -923,3 +923,48 @@ h2 {
 .buzzer-btn {
     margin-bottom: 32px;
 }
+
+/* 参加者画面の上部：1段目に名前、2段目に得点と「退出」 */
+.player-header {
+    justify-content: flex-start;
+    gap: 8px 12px;
+}
+
+.player-header > .btn {
+    margin-left: auto;
+}
+
+@media (max-width: 600px) {
+    .player-header .player-info {
+        flex-basis: 100%;
+    }
+
+    .local-player-header > div {
+        flex-basis: 100%;
+    }
+
+    .local-player-header .score-stack > .btn {
+        margin-left: auto;
+    }
+}
+
+/* 自分が選んだ答えは、押せなくなったあとも黄色で残す */
+.btn.chosen:disabled {
+    background: var(--sun);
+    color: var(--ink);
+    border-color: var(--ink);
+    box-shadow: var(--pop-shadow-sm);
+}
+
+.app-version {
+    padding: 8px 12px;
+    text-align: right;
+    color: var(--ink-muted);
+    font-size: 0.8rem;
+}
+
+.landing-container ~ .app-version {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+}

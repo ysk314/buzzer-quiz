@@ -1,4 +1,4 @@
-@import url('/assets/css/styles.css?v=lets1');
+@import url('/assets/css/styles.css?v=lets2');
 
 .host-container {
     min-height: 100vh;
@@ -293,6 +293,10 @@
     font-weight: 800;
     line-height: 1.4;
     text-align: center;
+}
+
+.local-status {
+    margin-bottom: 14px;
 }
 
 .local-status.open {

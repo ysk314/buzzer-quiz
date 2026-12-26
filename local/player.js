@@ -334,14 +334,16 @@ function render(nextRoom) {
         playSound(correct ? 'correct' : 'wrong');
         lastSeasonAnswer = null;
     }
-    if (previousState === 'LOCKED' && previousWinner === token && !room.winner) {
-        const correct = myScore > previousScore;
+    // サーバーは正解後も winner を残すため、正解は lastJudgement で見分ける
+    const judgedCorrect = room.roomState === 'WAITING' && room.lastJudgement === 'correct';
+    if (previousState === 'LOCKED' && previousWinner === token && (!room.winner || judgedCorrect)) {
+        const correct = judgedCorrect || myScore > previousScore;
         showResult(correct);
         playSound(correct ? 'correct' : 'wrong');
     }
     if (previousState === 'OPEN' && room.roomState === 'LOCKED' && room.winner) playSound('buzz');
     el('round').textContent = `第${room.roundNumber}問`;
-    const winner = room.winner;
+    const winner = room.roomState === 'LOCKED' ? room.winner : null;
     const msUntilOpen = room.openTimestamp ? room.openTimestamp - estimatedServerNow() : 0;
     const ready = socket.connected && authenticated && clockReady && Boolean(room.openId) && !pendingAction;
     const scheduledOpenReady = ready && room.roomState === 'OPEN' && msUntilOpen <= 0;
@@ -359,7 +361,7 @@ function render(nextRoom) {
     else if (pendingAction) el('status').textContent = '回答を送信中…';
     if (!room.openId) el('status').textContent = 'ホスト側のアプリ更新を待っています';
     scheduleOpenRefresh(msUntilOpen);
-    if (canBuzz) el('status').classList.add('open');
+    if (canBuzz || canAnswerTrueFalse || canAnswerSeason) el('status').classList.add('open');
     if (winner?.playerToken === token) el('status').classList.add('winner');
     if (me.playerState === 'LOCKED_PENALTY_THIS') el('status').classList.add('locked');
     el('buzzer').classList.toggle('pressed', me.playerState === 'PRESSED');
@@ -374,6 +376,7 @@ function render(nextRoom) {
         el('trueFalseStatus').textContent = myTrueFalseAnswer ? `${myTrueFalseAnswer === 'circle' ? '○' : '×'}で回答しました` : 'ホストの判定を待ちます';
         document.querySelectorAll('[data-answer]').forEach(button => {
             button.disabled = !scheduledOpenReady || Boolean(myTrueFalseAnswer) || me.playerState !== 'READY';
+            button.classList.toggle('chosen', button.dataset.answer === myTrueFalseAnswer);
         });
     }
     const mySeasonAnswer = room.seasonAnswers?.[token]?.answer;
@@ -382,6 +385,7 @@ function render(nextRoom) {
         el('seasonStatus').textContent = mySeasonAnswer ? `${seasonLabels[mySeasonAnswer]}で回答しました` : 'ホストの判定を待ちます';
         document.querySelectorAll('[data-season-answer]').forEach(button => {
             button.disabled = !scheduledOpenReady || Boolean(mySeasonAnswer) || me.playerState !== 'READY';
+            button.classList.toggle('chosen', button.dataset.seasonAnswer === mySeasonAnswer);
         });
     }
     el('finishText').classList.toggle('hidden', room.roomState !== 'FINISHED');
@@ -392,7 +396,10 @@ function render(nextRoom) {
     if (canVote) {
         el('answerer').textContent = winner.displayName;
         el('voteStatus').textContent = vote ? (vote.choice === 'support' ? '○を選びました' : '×を選びました') : '正解なら○に+1pt。不正解なら○を選んだ人は当問ロックです。';
-        document.querySelectorAll('[data-vote]').forEach(button => button.disabled = Boolean(vote) || !socket.connected || !authenticated || Boolean(pendingAction));
+        document.querySelectorAll('[data-vote]').forEach(button => {
+            button.disabled = Boolean(vote) || !socket.connected || !authenticated || Boolean(pendingAction);
+            button.classList.toggle('chosen', button.dataset.vote === vote?.choice);
+        });
     }
     renderRanking();
     previousScore = myScore;
